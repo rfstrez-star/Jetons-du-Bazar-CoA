@@ -21,6 +21,9 @@ local LOCALES = {
         TIP_LEFT = "Clic gauche : afficher / masquer", TIP_RIGHT = "Clic droit : résumé dans le chat",
         TIP_SHIFT = "Maj + clic : passer en anglais", TIP_DRAG = "Glisser : déplacer autour de la minimap",
         TIP_RESIZE = "Glisser pour redimensionner. Clic droit : taille par défaut.",
+        TIP_LOCK = "Ctrl + clic : verrouiller / déverrouiller la fenêtre",
+        LOCKED = "Fenêtre verrouillée : elle ne peut plus être déplacée ni redimensionnée.", UNLOCKED = "Fenêtre déverrouillée : vous pouvez de nouveau la déplacer et la redimensionner.",
+        LOCK_BTN_LOCKED = "Fenêtre verrouillée. Cliquez pour la déverrouiller.", LOCK_BTN_UNLOCKED = "Fenêtre déverrouillée. Cliquez pour la verrouiller.",
         INFO = "%s : %s jetons | heure +%s | 24 h +%s | aujourd'hui +%s",
         DEBUG = "Lecture : %s (%s), itemID = %s",
         ID_SET = "Identifiant de l'objet réglé sur %d.", ID_USAGE = "Usage : /jetons id <numéro> ou glisser l'objet dans le chat.",
@@ -36,6 +39,7 @@ local LOCALES = {
             "/jetons minimap : afficher ou masquer le bouton de la minimap",
             "/jetons lang fr | en : passer en français ou en anglais",
             "/jetons taille : remettre la fenêtre à sa taille par défaut",
+            "/jetons verrou : verrouiller ou déverrouiller la position de la fenêtre",
             "/jetons reset : effacer l'historique de gains de ce personnage",
             "/jetons suppr <nom> : retirer un personnage de la liste",
             "/jetons id <numéro|lien> : forcer l'objet suivi",
@@ -52,6 +56,9 @@ local LOCALES = {
         TIP_LEFT = "Left-click: show / hide the window", TIP_RIGHT = "Right-click: print a summary in chat",
         TIP_SHIFT = "Shift-click: switch to French", TIP_DRAG = "Drag: move around the minimap",
         TIP_RESIZE = "Drag to resize. Right-click to reset the size.",
+        TIP_LOCK = "Ctrl-click: lock / unlock the window",
+        LOCKED = "Window locked: it can no longer be moved or resized.", UNLOCKED = "Window unlocked: you can move and resize it again.",
+        LOCK_BTN_LOCKED = "Window locked. Click to unlock.", LOCK_BTN_UNLOCKED = "Window unlocked. Click to lock it in place.",
         INFO = "%s: %s tokens | last hour +%s | last 24h +%s | today +%s",
         DEBUG = "Detection: %s (%s), item ID = %s",
         ID_SET = "Tracked item ID set to %d.", ID_USAGE = "Usage: /jetons id <number>, or shift-click the item into the chat box.",
@@ -67,6 +74,7 @@ local LOCALES = {
             "/jetons minimap - show or hide the minimap button",
             "/jetons lang en | fr - switch between English and French",
             "/jetons size - reset the window size",
+            "/jetons lock - lock or unlock the window position",
             "/jetons reset - clear this character's gain history",
             "/jetons remove <name> - remove a character from the list",
             "/jetons id <number|link> - force the tracked item",
@@ -88,6 +96,14 @@ local NAMES = {
 }
 local function IsTokenName(name)
     return name and NAMES[strlower(strtrim(name))] or false
+end
+
+-- Entoure un texte d'un code couleur : l'addon AscensionFR remplace les textes
+-- qui correspondent exactement à un texte anglais connu (ex. « Bazaar Token »).
+-- Avec le code couleur, le texte ne correspond plus et n'est pas retraduit.
+local function C(text, color)
+    if not text or text:find("^|c") then return text end
+    return "|cff" .. (color or "ffffff") .. text .. "|r"
 end
 
 local function Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffffd100[" .. L("PREFIX") .. "]|r " .. msg) end
@@ -222,7 +238,7 @@ win:SetBackdrop({
 win:SetBackdropColor(0, 0, 0, 0.85)
 win:SetMovable(true); win:EnableMouse(true); win:SetClampedToScreen(true)
 win:RegisterForDrag("LeftButton")
-win:SetScript("OnDragStart", win.StartMoving)
+win:SetScript("OnDragStart", function(self) if not db.locked then self:StartMoving() end end)
 win:SetScript("OnDragStop", function(self)
     self:StopMovingOrSizing()
     local p, _, rp, x, y = self:GetPoint()
@@ -290,10 +306,40 @@ grip:SetScript("OnMouseUp", function(self, button)
 end)
 grip:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:AddLine(L("TIP_RESIZE"), 1, 1, 1)
+    GameTooltip:AddLine(C(L("TIP_RESIZE")))
     GameTooltip:Show()
 end)
 grip:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+-- bouton cadenas (en haut à gauche)
+local lockBtn = CreateFrame("Button", nil, win)
+lockBtn:SetWidth(18); lockBtn:SetHeight(18)
+lockBtn:SetPoint("TOPLEFT", 6, -6)
+local function ApplyLock()
+    if db.locked then
+        lockBtn:SetNormalTexture("Interface\\Buttons\\LockButton-Locked-Up")
+        grip:Hide()
+    else
+        lockBtn:SetNormalTexture("Interface\\Buttons\\LockButton-Unlocked-Up")
+        grip:Show()
+    end
+end
+local function ToggleLock()
+    db.locked = not db.locked
+    ApplyLock()
+    Print(db.locked and L("LOCKED") or L("UNLOCKED"))
+end
+lockBtn:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+lockBtn:SetScript("OnClick", function(self)
+    ToggleLock()
+    self:GetScript("OnEnter")(self)
+end)
+lockBtn:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+    GameTooltip:AddLine(C(db.locked and L("LOCK_BTN_LOCKED") or L("LOCK_BTN_UNLOCKED")))
+    GameTooltip:Show()
+end)
+lockBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
 local lines = {}
 local function Line(i)
@@ -320,11 +366,11 @@ function Refresh()
     local function Add(left, right)
         n = n + 1
         local ln = Line(n)
-        ln.l:SetText(left or ""); ln.r:SetText(right or "")
+        ln.l:SetText(C(left) or ""); ln.r:SetText(C(right) or "")
         ln.l:Show(); ln.r:Show()
     end
 
-    title:SetText(L("TITLE"))
+    title:SetText(C(L("TITLE"), "ffd100"))
     local s = Stats(charData)
     local elapsed = time() - sessionStart
     Add("|cffffd100" .. UnitName("player") .. "|r", lastCount and Fmt(lastCount) or "|cffff5555?|r")
@@ -417,7 +463,9 @@ mm:SetScript("OnDragStop", function(self)
     self:UnlockHighlight()
 end)
 mm:SetScript("OnClick", function(self, button)
-    if IsShiftKeyDown() then
+    if IsControlKeyDown() then
+        ToggleLock()
+    elseif IsShiftKeyDown() then
         SlashCmdList.JETONSBAZAR("lang " .. (L("PREFIX") == "Jetons" and "en" or "fr"))
         if GameTooltip:IsOwned(self) then self:GetScript("OnEnter")(self) end
     elseif button == "RightButton" then
@@ -428,18 +476,19 @@ mm:SetScript("OnClick", function(self, button)
 end)
 mm:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    GameTooltip:AddLine(L("TITLE"))
+    GameTooltip:AddLine(C(L("TITLE"), "ffd100"))
     if charData then
         local st = Stats(charData)
-        GameTooltip:AddDoubleLine(L("TOKENS"), lastCount and Fmt(lastCount) or "?", 1, 1, 1, 1, 1, 1)
-        GameTooltip:AddDoubleLine(L("LAST_HOUR"), "+" .. Fmt(st.hour), 1, 1, 1, 0, 1, 0)
-        GameTooltip:AddDoubleLine(L("LAST_DAY"), "+" .. Fmt(st.day), 1, 1, 1, 0, 1, 0)
+        GameTooltip:AddDoubleLine(C(L("TOKENS")), C(lastCount and Fmt(lastCount) or "?"))
+        GameTooltip:AddDoubleLine(C(L("LAST_HOUR")), C("+" .. Fmt(st.hour), "00ff00"))
+        GameTooltip:AddDoubleLine(C(L("LAST_DAY")), C("+" .. Fmt(st.day), "00ff00"))
     end
     GameTooltip:AddLine(" ")
-    GameTooltip:AddLine(L("TIP_LEFT"), 0.7, 0.7, 0.7)
-    GameTooltip:AddLine(L("TIP_RIGHT"), 0.7, 0.7, 0.7)
-    GameTooltip:AddLine(L("TIP_SHIFT"), 0.7, 0.7, 0.7)
-    GameTooltip:AddLine(L("TIP_DRAG"), 0.7, 0.7, 0.7)
+    GameTooltip:AddLine(C(L("TIP_LEFT"), "b3b3b3"))
+    GameTooltip:AddLine(C(L("TIP_RIGHT"), "b3b3b3"))
+    GameTooltip:AddLine(C(L("TIP_SHIFT"), "b3b3b3"))
+    GameTooltip:AddLine(C(L("TIP_DRAG"), "b3b3b3"))
+    GameTooltip:AddLine(C(L("TIP_LOCK"), "b3b3b3"))
     GameTooltip:Show()
 end)
 mm:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -472,6 +521,7 @@ f:SetScript("OnEvent", function(self, event)
             win:SetPoint(db.pos[1], UIParent, db.pos[2], db.pos[3], db.pos[4])
         end
         if db.size then win:SetWidth(db.size[1]); win:SetHeight(db.size[2]) end
+        ApplyLock()
         if db.shown then win:Show() end
         ApplyMinimapSetting()
         for _, e in ipairs({ "BAG_UPDATE", "CURRENCY_DISPLAY_UPDATE", "PLAYER_ENTERING_WORLD",
@@ -531,6 +581,8 @@ SlashCmdList.JETONSBAZAR = function(msg)
         charData.gains, charData.spent, sessionGain = {}, 0, 0
         Print(string.format(L("RESET"), UnitName("player")))
         Refresh()
+    elseif cmd == "verrou" or cmd == "lock" or cmd == "unlock" then
+        ToggleLock()
     elseif cmd == "taille" or cmd == "size" then
         db.size = nil
         win:SetWidth(280)
