@@ -16,7 +16,7 @@ Il suit le nombre de **jetons du bazar** de chacun de vos personnages et calcule
   - **Maj + clic** : passer du français à l'anglais et inversement ;
   - **glisser** : déplacer le bouton autour de la carte ;
   - **survol** : solde et gains récents.
-- Fenêtre déplaçable, position mémorisée.
+- Fenêtre déplaçable et **redimensionnable** (poignée en bas à droite, clic droit sur la poignée pour revenir à la taille par défaut). Taille et position mémorisées. Si la liste dépasse, faites défiler avec la molette.
 - Interface en **français** ou en **anglais** (`/jetons lang fr` / `/jetons lang en`, ou Maj + clic sur le bouton de la minimap). Par défaut, la langue suit celle du client.
 
 ## Installation
@@ -32,12 +32,13 @@ Il suit le nombre de **jetons du bazar** de chacun de vos personnages et calcule
 
 | Commande | Effet |
 | --- | --- |
-| `/jetons` ou `/jb` | Afficher ou masquer la fenêtre |
+| `/jetons`, `/jb` ou `/bazaar` | Afficher ou masquer la fenêtre |
 | `/jetons info` | Résumé dans le chat |
 | `/jetons minimap` | Afficher ou masquer le bouton de la minimap |
 | `/jetons lang fr` ou `/jetons lang en` | Changer la langue de l'addon (français / anglais) |
+| `/jetons taille` | Remettre la fenêtre à sa taille par défaut |
 | `/jetons reset` | Effacer l'historique des gains du personnage connecté |
-| `/jetons suppr <nom>` | Retirer un personnage de la liste |
+| `/jetons suppr <nom>` (ou `remove`) | Retirer un personnage de la liste |
 | `/jetons id <numéro ou lien>` | Forcer l'objet suivi si la détection automatique échoue |
 | `/jetons debug` | Afficher comment les jetons sont détectés |
 
@@ -50,4 +51,9 @@ Il suit le nombre de **jetons du bazar** de chacun de vos personnages et calcule
 
 ## English
 
-Tracks **Bazaar Tokens** for each of your characters on Ascension – Conquest of Azeroth (3.3.5a) and shows tokens gained per hour and per day. Copy the `JetonsBazar` folder into `Interface\AddOns`, then type `/jetons`. Switch the addon to English with `/jetons lang en` (or shift-click the minimap button), and back to French with `/jetons lang fr`. Type `/jetons help` for the list of commands.
+**Bazaar Token** tracks the Bazaar Tokens of each of your characters on Ascension – Conquest of Azeroth (client 3.3.5a) and shows how many tokens you gain per hour and per day.
+
+- **Install:** copy the `JetonsBazar` folder into `Interface\AddOns`, then enable **Bazaar Token** in the AddOns list.
+- **Language:** type `/jetons lang en` (or shift-click the minimap button) to switch to English, and `/jetons lang fr` to switch back to French.
+- **Window:** drag the corner handle to resize it. Right-click the handle, or type `/jetons size`, to reset the size.
+- **Commands:** `/jetons`, `/jb` or `/bazaar` toggles the window. Type `/jetons help` for the full list.

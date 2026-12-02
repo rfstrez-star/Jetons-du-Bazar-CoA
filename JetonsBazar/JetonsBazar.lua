@@ -12,27 +12,30 @@ local dirty, updateDelay, periodic = true, 0, 0
 ------------------------------------------------------------------------
 local LOCALES = {
     fr = {
-        TITLE = "Jetons du Bazar", PREFIX = "Jetons",
+        TITLE = "Jetons du Bazar", PREFIX = "Jetons", THOUSANDS = " ",
         SRC_CURRENCY = "monnaie", SRC_ITEM = "objet", SRC_NONE = "introuvable",
         LAST_HOUR = "Dernière heure", LAST_DAY = "Dernières 24 h", TODAY = "Aujourd'hui",
-        WEEK_AVG = "Moyenne / jour (7 j)", SESSION = "Session", PER_HOUR = " / h",
-        RATE_IN = "(rythme dans %d min)", ALL_CHARS = "Tous les personnages", TOKENS_24H = "Jetons  (24 h)",
+        WEEK_AVG = "Moyenne / jour (7 j)", SESSION = "Session : +%s", PER_HOUR = "%s / h",
+        RATE_IN = "(rythme dans %d min)", ALL_CHARS = "Tous les personnages", TOKENS_24H = "Jetons (24 h)",
         TOTAL = "Total", TOKENS = "Jetons",
         TIP_LEFT = "Clic gauche : afficher / masquer", TIP_RIGHT = "Clic droit : résumé dans le chat",
-        TIP_SHIFT = "Maj + clic : changer de langue (English)", TIP_DRAG = "Glisser : déplacer autour de la carte",
+        TIP_SHIFT = "Maj + clic : passer en anglais", TIP_DRAG = "Glisser : déplacer autour de la minimap",
+        TIP_RESIZE = "Glisser pour redimensionner. Clic droit : taille par défaut.",
         INFO = "%s : %s jetons | heure +%s | 24 h +%s | aujourd'hui +%s",
         DEBUG = "Lecture : %s (%s), itemID = %s",
         ID_SET = "Identifiant de l'objet réglé sur %d.", ID_USAGE = "Usage : /jetons id <numéro> ou glisser l'objet dans le chat.",
         MM_HIDDEN = "Bouton de la minimap masqué.", MM_SHOWN = "Bouton de la minimap affiché.",
         RESET = "Historique des gains de %s remis à zéro.",
         REMOVED = "%s retiré de la liste.", NOT_FOUND = "Personnage introuvable : %s",
-        LANG_SET = "Langue : français.", LANG_USAGE = "Usage : /jetons lang fr | en",
+        LANG_SET = "Langue réglée sur le français.", LANG_USAGE = "Usage : /jetons lang fr (français) ou /jetons lang en (anglais)",
+        SIZE_RESET = "Taille de la fenêtre réinitialisée.",
         HELP = {
-            "Commandes :",
+            "Commandes (/jetons, /jb ou /bazaar) :",
             "/jetons : afficher ou masquer la fenêtre",
             "/jetons info : résumé dans le chat",
             "/jetons minimap : afficher ou masquer le bouton de la minimap",
-            "/jetons lang fr | en : changer la langue",
+            "/jetons lang fr | en : passer en français ou en anglais",
+            "/jetons taille : remettre la fenêtre à sa taille par défaut",
             "/jetons reset : effacer l'historique de gains de ce personnage",
             "/jetons suppr <nom> : retirer un personnage de la liste",
             "/jetons id <numéro|lien> : forcer l'objet suivi",
@@ -40,31 +43,34 @@ local LOCALES = {
         },
     },
     en = {
-        TITLE = "Bazaar Token", PREFIX = "Tokens",
-        SRC_CURRENCY = "currency", SRC_ITEM = "item", SRC_NONE = "not found",
-        LAST_HOUR = "Last hour", LAST_DAY = "Last 24 h", TODAY = "Today",
-        WEEK_AVG = "Daily average (7 d)", SESSION = "Session", PER_HOUR = " / h",
-        RATE_IN = "(rate in %d min)", ALL_CHARS = "All characters", TOKENS_24H = "Tokens  (24 h)",
+        TITLE = "Bazaar Token", PREFIX = "Bazaar Token", THOUSANDS = ",",
+        SRC_CURRENCY = "currency tab", SRC_ITEM = "item", SRC_NONE = "not found",
+        LAST_HOUR = "Last hour", LAST_DAY = "Last 24 hours", TODAY = "Today",
+        WEEK_AVG = "Daily average (7 days)", SESSION = "This session: +%s", PER_HOUR = "%s per hour",
+        RATE_IN = "(rate shown in %d min)", ALL_CHARS = "All characters", TOKENS_24H = "Tokens (last 24h)",
         TOTAL = "Total", TOKENS = "Tokens",
-        TIP_LEFT = "Left-click: show / hide", TIP_RIGHT = "Right-click: summary in chat",
-        TIP_SHIFT = "Shift-click: change language (Français)", TIP_DRAG = "Drag: move around the map",
-        INFO = "%s: %s tokens | hour +%s | 24 h +%s | today +%s",
-        DEBUG = "Reading: %s (%s), itemID = %s",
-        ID_SET = "Item ID set to %d.", ID_USAGE = "Usage: /jetons id <number> or shift-click the item into chat.",
+        TIP_LEFT = "Left-click: show / hide the window", TIP_RIGHT = "Right-click: print a summary in chat",
+        TIP_SHIFT = "Shift-click: switch to French", TIP_DRAG = "Drag: move around the minimap",
+        TIP_RESIZE = "Drag to resize. Right-click to reset the size.",
+        INFO = "%s: %s tokens | last hour +%s | last 24h +%s | today +%s",
+        DEBUG = "Detection: %s (%s), item ID = %s",
+        ID_SET = "Tracked item ID set to %d.", ID_USAGE = "Usage: /jetons id <number>, or shift-click the item into the chat box.",
         MM_HIDDEN = "Minimap button hidden.", MM_SHOWN = "Minimap button shown.",
-        RESET = "Gain history of %s cleared.",
-        REMOVED = "%s removed from the list.", NOT_FOUND = "Character not found: %s",
-        LANG_SET = "Language: English.", LANG_USAGE = "Usage: /jetons lang fr | en",
+        RESET = "%s's gain history has been cleared.",
+        REMOVED = "%s has been removed from the list.", NOT_FOUND = "Character not found: %s",
+        LANG_SET = "Language set to English.", LANG_USAGE = "Usage: /jetons lang en (English) or /jetons lang fr (French)",
+        SIZE_RESET = "Window size reset.",
         HELP = {
-            "Commands:",
-            "/jetons: show or hide the window",
-            "/jetons info: summary in chat",
-            "/jetons minimap: show or hide the minimap button",
-            "/jetons lang fr | en: change the language",
-            "/jetons reset: clear this character's gain history",
-            "/jetons suppr <name>: remove a character from the list",
-            "/jetons id <number|link>: force the tracked item",
-            "/jetons debug: show how tokens are detected",
+            "Commands (/jetons, /jb or /bazaar):",
+            "/jetons - show or hide the window",
+            "/jetons info - print a summary in chat",
+            "/jetons minimap - show or hide the minimap button",
+            "/jetons lang en | fr - switch between English and French",
+            "/jetons size - reset the window size",
+            "/jetons reset - clear this character's gain history",
+            "/jetons remove <name> - remove a character from the list",
+            "/jetons id <number|link> - force the tracked item",
+            "/jetons debug - show how tokens are detected",
         },
     },
 }
@@ -89,7 +95,9 @@ local function Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffffd100[" .. L("PREF
 local function Fmt(n)
     n = math.floor((n or 0) + 0.5)
     local s = tostring(math.abs(n))
-    local out = s:reverse():gsub("(%d%d%d)", "%1 "):reverse():gsub("^ ", "")
+    local sep = L("THOUSANDS")
+    local out = s:reverse():gsub("(%d%d%d)", "%1" .. sep):reverse()
+    if out:sub(1, #sep) == sep then out = out:sub(#sep + 1) end
     return (n < 0 and "-" or "") .. out
 end
 
@@ -229,13 +237,71 @@ local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
 close:SetPoint("TOPRIGHT", -2, -2)
 close:SetScript("OnClick", function() win:Hide(); db.shown = false end)
 
+local LINE_H = 14
+win:SetResizable(true)
+win:SetMinResize(220, 120)
+win:SetMaxResize(900, 1000)
+
+local function SavePos()
+    local p, _, rp, x, y = win:GetPoint()
+    db.pos = { p, rp, x, y }
+end
+
+-- zone de contenu avec défilement (molette)
+local scroll = CreateFrame("ScrollFrame", "JetonsBazarScroll", win)
+scroll:SetPoint("TOPLEFT", 8, -28)
+scroll:SetPoint("BOTTOMRIGHT", -8, 20)
+local content = CreateFrame("Frame", nil, scroll)
+content:SetWidth(264); content:SetHeight(LINE_H)
+scroll:SetScrollChild(content)
+scroll:EnableMouseWheel(true)
+scroll:SetScript("OnMouseWheel", function(self, delta)
+    local maxScroll = math.max(0, content:GetHeight() - self:GetHeight())
+    local v = self:GetVerticalScroll() - delta * LINE_H * 2
+    self:SetVerticalScroll(math.max(0, math.min(maxScroll, v)))
+end)
+scroll:SetScript("OnSizeChanged", function(self, w)
+    if w and w > 0 then content:SetWidth(w) end
+    local maxScroll = math.max(0, content:GetHeight() - self:GetHeight())
+    if self:GetVerticalScroll() > maxScroll then self:SetVerticalScroll(maxScroll) end
+end)
+
+-- poignée de redimensionnement (coin bas droit)
+local grip = CreateFrame("Button", nil, win)
+grip:SetWidth(16); grip:SetHeight(16)
+grip:SetPoint("BOTTOMRIGHT", -4, 4)
+grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+grip:SetScript("OnMouseDown", function(self, button)
+    if button == "LeftButton" then win:StartSizing("BOTTOMRIGHT") end
+end)
+grip:SetScript("OnMouseUp", function(self, button)
+    if button == "LeftButton" then
+        win:StopMovingOrSizing()
+        db.size = { win:GetWidth(), win:GetHeight() }
+        SavePos()
+    elseif button == "RightButton" then
+        db.size = nil
+        win:SetWidth(280)
+        Refresh()
+        Print(L("SIZE_RESET"))
+    end
+end)
+grip:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(L("TIP_RESIZE"), 1, 1, 1)
+    GameTooltip:Show()
+end)
+grip:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
 local lines = {}
 local function Line(i)
     if not lines[i] then
-        local l = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        local r = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        l:SetPoint("TOPLEFT", 14, -30 - (i - 1) * 14)
-        r:SetPoint("TOPRIGHT", -14, -30 - (i - 1) * 14)
+        local l = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        local r = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        l:SetPoint("TOPLEFT", 6, -(i - 1) * LINE_H)
+        r:SetPoint("TOPRIGHT", -6, -(i - 1) * LINE_H)
         l:SetJustifyH("LEFT"); r:SetJustifyH("RIGHT")
         lines[i] = { l = l, r = r }
     end
@@ -253,9 +319,9 @@ function Refresh()
     local n = 0
     local function Add(left, right)
         n = n + 1
-        local L = Line(n)
-        L.l:SetText(left or ""); L.r:SetText(right or "")
-        L.l:Show(); L.r:Show()
+        local ln = Line(n)
+        ln.l:SetText(left or ""); ln.r:SetText(right or "")
+        ln.l:Show(); ln.r:Show()
     end
 
     title:SetText(L("TITLE"))
@@ -267,9 +333,9 @@ function Refresh()
     Add(L("TODAY"), "+" .. Fmt(s.today))
     Add(L("WEEK_AVG"), Fmt(s.week))
     if elapsed >= 300 then
-        Add(L("SESSION") .. " : +" .. Fmt(sessionGain), Fmt(sessionGain * 3600 / elapsed) .. L("PER_HOUR"))
+        Add(string.format(L("SESSION"), Fmt(sessionGain)), string.format(L("PER_HOUR"), Fmt(sessionGain * 3600 / elapsed)))
     else
-        Add(L("SESSION") .. " : +" .. Fmt(sessionGain), "|cff888888" .. string.format(L("RATE_IN"), math.ceil((300 - elapsed) / 60)) .. "|r")
+        Add(string.format(L("SESSION"), Fmt(sessionGain)), "|cff888888" .. string.format(L("RATE_IN"), math.ceil((300 - elapsed) / 60)) .. "|r")
     end
     Add(" ", " ")
     Add("|cffffd100" .. L("ALL_CHARS") .. "|r", "|cffffd100" .. L("TOKENS_24H") .. "|r")
@@ -286,7 +352,8 @@ function Refresh()
     Add("|cffffd100" .. L("TOTAL") .. "|r", "|cffffd100" .. Fmt(total) .. "|r  |cff00ff00(+" .. Fmt(totalDay) .. ")|r")
 
     for i = n + 1, #lines do lines[i].l:Hide(); lines[i].r:Hide() end
-    win:SetHeight(40 + n * 14)
+    content:SetHeight(n * LINE_H)
+    if not db.size then win:SetHeight(n * LINE_H + 52) end
 end
 
 win:SetScript("OnShow", function() Refresh() end)
@@ -404,6 +471,7 @@ f:SetScript("OnEvent", function(self, event)
             win:ClearAllPoints()
             win:SetPoint(db.pos[1], UIParent, db.pos[2], db.pos[3], db.pos[4])
         end
+        if db.size then win:SetWidth(db.size[1]); win:SetHeight(db.size[2]) end
         if db.shown then win:Show() end
         ApplyMinimapSetting()
         for _, e in ipairs({ "BAG_UPDATE", "CURRENCY_DISPLAY_UPDATE", "PLAYER_ENTERING_WORLD",
@@ -428,7 +496,7 @@ end)
 ------------------------------------------------------------------------
 -- Commandes
 ------------------------------------------------------------------------
-SLASH_JETONSBAZAR1, SLASH_JETONSBAZAR2 = "/jetons", "/jb"
+SLASH_JETONSBAZAR1, SLASH_JETONSBAZAR2, SLASH_JETONSBAZAR3 = "/jetons", "/jb", "/bazaar"
 SlashCmdList.JETONSBAZAR = function(msg)
     local cmd, arg = (msg or ""):match("^(%S*)%s*(.-)$")
     cmd = strlower(cmd or "")
@@ -463,7 +531,12 @@ SlashCmdList.JETONSBAZAR = function(msg)
         charData.gains, charData.spent, sessionGain = {}, 0, 0
         Print(string.format(L("RESET"), UnitName("player")))
         Refresh()
-    elseif cmd == "suppr" and arg ~= "" then
+    elseif cmd == "taille" or cmd == "size" then
+        db.size = nil
+        win:SetWidth(280)
+        Refresh()
+        Print(L("SIZE_RESET"))
+    elseif (cmd == "suppr" or cmd == "remove") and arg ~= "" then
         local found
         for key, c in pairs(db.chars) do
             if strlower(c.name or "") == strlower(arg) and key ~= charKey then db.chars[key] = nil; found = true end
