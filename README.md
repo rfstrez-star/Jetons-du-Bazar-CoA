@@ -13,9 +13,11 @@ Il suit le nombre de **jetons du bazar** de chacun de vos personnages et calcule
 - Bouton autour de la minimap avec l'icône du jeton :
   - **clic gauche** : afficher / masquer la fenêtre ;
   - **clic droit** : résumé dans le chat ;
+  - **Maj + clic** : passer du français à l'anglais et inversement ;
   - **glisser** : déplacer le bouton autour de la carte ;
   - **survol** : solde et gains récents.
 - Fenêtre déplaçable, position mémorisée.
+- Interface en **français** ou en **anglais** (`/jetons lang fr` / `/jetons lang en`, ou Maj + clic sur le bouton de la minimap). Par défaut, la langue suit celle du client.
 
 ## Installation
 
@@ -33,6 +35,7 @@ Il suit le nombre de **jetons du bazar** de chacun de vos personnages et calcule
 | `/jetons` ou `/jb` | Afficher ou masquer la fenêtre |
 | `/jetons info` | Résumé dans le chat |
 | `/jetons minimap` | Afficher ou masquer le bouton de la minimap |
+| `/jetons lang fr` ou `/jetons lang en` | Changer la langue de l'addon (français / anglais) |
 | `/jetons reset` | Effacer l'historique des gains du personnage connecté |
 | `/jetons suppr <nom>` | Retirer un personnage de la liste |
 | `/jetons id <numéro ou lien>` | Forcer l'objet suivi si la détection automatique échoue |
@@ -44,3 +47,7 @@ Il suit le nombre de **jetons du bazar** de chacun de vos personnages et calcule
 - Seuls les jetons gagnés pendant que vous jouez sont comptés comme gains. Les dépenses ne diminuent pas les gains.
 - Les jetons sont détectés par leur nom (« Bazaar Token » / « Jeton de bazar ») dans l'onglet Monnaies, puis dans les sacs. Les paquets du type « 100 jetons Bazar » ne sont pas comptés tant qu'ils ne sont pas ouverts.
 - L'historique des gains est conservé 30 jours. Les données sont enregistrées dans `WTF\Account\<compte>\SavedVariables\JetonsBazar.lua`.
+
+## English
+
+Tracks **Bazaar Tokens** for each of your characters on Ascension – Conquest of Azeroth (3.3.5a) and shows tokens gained per hour and per day. Copy the `JetonsBazar` folder into `Interface\AddOns`, then type `/jetons`. Switch the addon to English with `/jetons lang en` (or shift-click the minimap button), and back to French with `/jetons lang fr`. Type `/jetons help` for the list of commands.

@@ -1,12 +1,77 @@
 -- Jetons du Bazar : suivi des jetons de bazar par personnage (Ascension CoA, client 3.3.5a)
 local ADDON = "JetonsBazar"
-local PREFIX = "|cffffd100[Jetons]|r "
 
 local f = CreateFrame("Frame", "JetonsBazarEvents")
 local db, charKey, charData
 local lastCount            -- dernière valeur lue pendant cette session (nil = pas encore lue)
 local sessionStart, sessionGain = time(), 0
 local dirty, updateDelay, periodic = true, 0, 0
+
+------------------------------------------------------------------------
+-- Langues (fr / en)
+------------------------------------------------------------------------
+local LOCALES = {
+    fr = {
+        TITLE = "Jetons du Bazar", PREFIX = "Jetons",
+        SRC_CURRENCY = "monnaie", SRC_ITEM = "objet", SRC_NONE = "introuvable",
+        LAST_HOUR = "Dernière heure", LAST_DAY = "Dernières 24 h", TODAY = "Aujourd'hui",
+        WEEK_AVG = "Moyenne / jour (7 j)", SESSION = "Session", PER_HOUR = " / h",
+        RATE_IN = "(rythme dans %d min)", ALL_CHARS = "Tous les personnages", TOKENS_24H = "Jetons  (24 h)",
+        TOTAL = "Total", TOKENS = "Jetons",
+        TIP_LEFT = "Clic gauche : afficher / masquer", TIP_RIGHT = "Clic droit : résumé dans le chat",
+        TIP_SHIFT = "Maj + clic : changer de langue (English)", TIP_DRAG = "Glisser : déplacer autour de la carte",
+        INFO = "%s : %s jetons | heure +%s | 24 h +%s | aujourd'hui +%s",
+        DEBUG = "Lecture : %s (%s), itemID = %s",
+        ID_SET = "Identifiant de l'objet réglé sur %d.", ID_USAGE = "Usage : /jetons id <numéro> ou glisser l'objet dans le chat.",
+        MM_HIDDEN = "Bouton de la minimap masqué.", MM_SHOWN = "Bouton de la minimap affiché.",
+        RESET = "Historique des gains de %s remis à zéro.",
+        REMOVED = "%s retiré de la liste.", NOT_FOUND = "Personnage introuvable : %s",
+        LANG_SET = "Langue : français.", LANG_USAGE = "Usage : /jetons lang fr | en",
+        HELP = {
+            "Commandes :",
+            "/jetons : afficher ou masquer la fenêtre",
+            "/jetons info : résumé dans le chat",
+            "/jetons minimap : afficher ou masquer le bouton de la minimap",
+            "/jetons lang fr | en : changer la langue",
+            "/jetons reset : effacer l'historique de gains de ce personnage",
+            "/jetons suppr <nom> : retirer un personnage de la liste",
+            "/jetons id <numéro|lien> : forcer l'objet suivi",
+            "/jetons debug : voir comment les jetons sont détectés",
+        },
+    },
+    en = {
+        TITLE = "Bazaar Tokens", PREFIX = "Tokens",
+        SRC_CURRENCY = "currency", SRC_ITEM = "item", SRC_NONE = "not found",
+        LAST_HOUR = "Last hour", LAST_DAY = "Last 24 h", TODAY = "Today",
+        WEEK_AVG = "Daily average (7 d)", SESSION = "Session", PER_HOUR = " / h",
+        RATE_IN = "(rate in %d min)", ALL_CHARS = "All characters", TOKENS_24H = "Tokens  (24 h)",
+        TOTAL = "Total", TOKENS = "Tokens",
+        TIP_LEFT = "Left-click: show / hide", TIP_RIGHT = "Right-click: summary in chat",
+        TIP_SHIFT = "Shift-click: change language (Français)", TIP_DRAG = "Drag: move around the map",
+        INFO = "%s: %s tokens | hour +%s | 24 h +%s | today +%s",
+        DEBUG = "Reading: %s (%s), itemID = %s",
+        ID_SET = "Item ID set to %d.", ID_USAGE = "Usage: /jetons id <number> or shift-click the item into chat.",
+        MM_HIDDEN = "Minimap button hidden.", MM_SHOWN = "Minimap button shown.",
+        RESET = "Gain history of %s cleared.",
+        REMOVED = "%s removed from the list.", NOT_FOUND = "Character not found: %s",
+        LANG_SET = "Language: English.", LANG_USAGE = "Usage: /jetons lang fr | en",
+        HELP = {
+            "Commands:",
+            "/jetons: show or hide the window",
+            "/jetons info: summary in chat",
+            "/jetons minimap: show or hide the minimap button",
+            "/jetons lang fr | en: change the language",
+            "/jetons reset: clear this character's gain history",
+            "/jetons suppr <name>: remove a character from the list",
+            "/jetons id <number|link>: force the tracked item",
+            "/jetons debug: show how tokens are detected",
+        },
+    },
+}
+local function L(key)
+    local lang = (db and db.lang) or (GetLocale() == "frFR" and "fr" or "en")
+    return (LOCALES[lang] or LOCALES.fr)[key] or LOCALES.fr[key]
+end
 
 -- Noms reconnus (anglais + français), en minuscules. Les paquets "100 Bazaar Tokens" sont ignorés.
 local NAMES = {
@@ -19,7 +84,7 @@ local function IsTokenName(name)
     return name and NAMES[strlower(strtrim(name))] or false
 end
 
-local function Print(msg) DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. msg) end
+local function Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffffd100[" .. L("PREFIX") .. "]|r " .. msg) end
 
 local function Fmt(n)
     n = math.floor((n or 0) + 0.5)
@@ -42,7 +107,7 @@ local function ReadCurrency()
         local name, isHeader, _, _, _, count, _, _, itemID = GetCurrencyListInfo(i)
         if not isHeader and IsTokenName(name) then
             if itemID and itemID > 0 then db.itemID = db.itemID or itemID end
-            return count or 0, "monnaie"
+            return count or 0, L("SRC_CURRENCY")
         end
     end
     return nil
@@ -70,9 +135,9 @@ local function ReadCount()
     if c then return c, src end
     if not db.itemID then LearnFromBags() end
     if db.itemID then
-        return GetItemCount(db.itemID, true) or 0, "objet " .. db.itemID
+        return GetItemCount(db.itemID, true) or 0, L("SRC_ITEM") .. " " .. db.itemID
     end
-    return nil, "introuvable"
+    return nil, L("SRC_NONE")
 end
 
 ------------------------------------------------------------------------
@@ -159,7 +224,6 @@ win:Hide()
 
 local title = win:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 title:SetPoint("TOP", 0, -10)
-title:SetText("Jetons du Bazar")
 
 local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
 close:SetPoint("TOPRIGHT", -2, -2)
@@ -194,20 +258,21 @@ function Refresh()
         L.l:Show(); L.r:Show()
     end
 
+    title:SetText(L("TITLE"))
     local s = Stats(charData)
     local elapsed = time() - sessionStart
     Add("|cffffd100" .. UnitName("player") .. "|r", lastCount and Fmt(lastCount) or "|cffff5555?|r")
-    Add("Dernière heure", "+" .. Fmt(s.hour))
-    Add("Dernières 24 h", "+" .. Fmt(s.day))
-    Add("Aujourd'hui", "+" .. Fmt(s.today))
-    Add("Moyenne / jour (7 j)", Fmt(s.week))
+    Add(L("LAST_HOUR"), "+" .. Fmt(s.hour))
+    Add(L("LAST_DAY"), "+" .. Fmt(s.day))
+    Add(L("TODAY"), "+" .. Fmt(s.today))
+    Add(L("WEEK_AVG"), Fmt(s.week))
     if elapsed >= 300 then
-        Add("Session : +" .. Fmt(sessionGain), Fmt(sessionGain * 3600 / elapsed) .. " / h")
+        Add(L("SESSION") .. " : +" .. Fmt(sessionGain), Fmt(sessionGain * 3600 / elapsed) .. L("PER_HOUR"))
     else
-        Add("Session : +" .. Fmt(sessionGain), "|cff888888(rythme dans " .. math.ceil((300 - elapsed) / 60) .. " min)|r")
+        Add(L("SESSION") .. " : +" .. Fmt(sessionGain), "|cff888888" .. string.format(L("RATE_IN"), math.ceil((300 - elapsed) / 60)) .. "|r")
     end
     Add(" ", " ")
-    Add("|cffffd100Tous les personnages|r", "|cffffd100Jetons  (24 h)|r")
+    Add("|cffffd100" .. L("ALL_CHARS") .. "|r", "|cffffd100" .. L("TOKENS_24H") .. "|r")
 
     local list, total, totalDay = {}, 0, 0
     for key, c in pairs(db.chars) do list[#list + 1] = { key = key, c = c } end
@@ -218,7 +283,7 @@ function Refresh()
         Add(ClassColor(e.c.class) .. (e.c.name or e.key) .. "|r",
             Fmt(e.c.count or 0) .. "  |cff00ff00(+" .. Fmt(d) .. ")|r")
     end
-    Add("|cffffd100Total|r", "|cffffd100" .. Fmt(total) .. "|r  |cff00ff00(+" .. Fmt(totalDay) .. ")|r")
+    Add("|cffffd100" .. L("TOTAL") .. "|r", "|cffffd100" .. Fmt(total) .. "|r  |cff00ff00(+" .. Fmt(totalDay) .. ")|r")
 
     for i = n + 1, #lines do lines[i].l:Hide(); lines[i].r:Hide() end
     win:SetHeight(40 + n * 14)
@@ -285,7 +350,10 @@ mm:SetScript("OnDragStop", function(self)
     self:UnlockHighlight()
 end)
 mm:SetScript("OnClick", function(self, button)
-    if button == "RightButton" then
+    if IsShiftKeyDown() then
+        SlashCmdList.JETONSBAZAR("lang " .. (L("PREFIX") == "Jetons" and "en" or "fr"))
+        if GameTooltip:IsOwned(self) then self:GetScript("OnEnter")(self) end
+    elseif button == "RightButton" then
         SlashCmdList.JETONSBAZAR("info")
     else
         SlashCmdList.JETONSBAZAR("")
@@ -293,17 +361,18 @@ mm:SetScript("OnClick", function(self, button)
 end)
 mm:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    GameTooltip:AddLine("Jetons du Bazar")
+    GameTooltip:AddLine(L("TITLE"))
     if charData then
         local st = Stats(charData)
-        GameTooltip:AddDoubleLine("Jetons", lastCount and Fmt(lastCount) or "?", 1, 1, 1, 1, 1, 1)
-        GameTooltip:AddDoubleLine("Dernière heure", "+" .. Fmt(st.hour), 1, 1, 1, 0, 1, 0)
-        GameTooltip:AddDoubleLine("Dernières 24 h", "+" .. Fmt(st.day), 1, 1, 1, 0, 1, 0)
+        GameTooltip:AddDoubleLine(L("TOKENS"), lastCount and Fmt(lastCount) or "?", 1, 1, 1, 1, 1, 1)
+        GameTooltip:AddDoubleLine(L("LAST_HOUR"), "+" .. Fmt(st.hour), 1, 1, 1, 0, 1, 0)
+        GameTooltip:AddDoubleLine(L("LAST_DAY"), "+" .. Fmt(st.day), 1, 1, 1, 0, 1, 0)
     end
     GameTooltip:AddLine(" ")
-    GameTooltip:AddLine("Clic gauche : afficher / masquer", 0.7, 0.7, 0.7)
-    GameTooltip:AddLine("Clic droit : résumé dans le chat", 0.7, 0.7, 0.7)
-    GameTooltip:AddLine("Glisser : déplacer autour de la carte", 0.7, 0.7, 0.7)
+    GameTooltip:AddLine(L("TIP_LEFT"), 0.7, 0.7, 0.7)
+    GameTooltip:AddLine(L("TIP_RIGHT"), 0.7, 0.7, 0.7)
+    GameTooltip:AddLine(L("TIP_SHIFT"), 0.7, 0.7, 0.7)
+    GameTooltip:AddLine(L("TIP_DRAG"), 0.7, 0.7, 0.7)
     GameTooltip:Show()
 end)
 mm:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -368,38 +437,40 @@ SlashCmdList.JETONSBAZAR = function(msg)
     elseif cmd == "info" then
         Update()
         local s = Stats(charData)
-        Print(string.format("%s : %s jetons | heure +%s | 24 h +%s | aujourd'hui +%s",
+        Print(string.format(L("INFO"),
             UnitName("player"), lastCount and Fmt(lastCount) or "?", Fmt(s.hour), Fmt(s.day), Fmt(s.today)))
     elseif cmd == "debug" then
         local c, src = ReadCount()
-        Print("Lecture : " .. tostring(c) .. " (" .. tostring(src) .. "), itemID = " .. tostring(db.itemID))
+        Print(string.format(L("DEBUG"), tostring(c), tostring(src), tostring(db.itemID)))
     elseif cmd == "id" then
         local id = tonumber(arg) or ItemIDFromLink(arg)
-        if id then db.itemID = id; lastCount = nil; Update(); Print("Identifiant de l'objet réglé sur " .. id .. ".")
-        else Print("Usage : /jetons id <numéro> ou glisser l'objet dans le chat.") end
+        if id then db.itemID = id; lastCount = nil; Update(); Print(string.format(L("ID_SET"), id))
+        else Print(L("ID_USAGE")) end
     elseif cmd == "minimap" then
         db.minimapHidden = not db.minimapHidden
         ApplyMinimapSetting()
-        Print(db.minimapHidden and "Bouton de la minimap masqué." or "Bouton de la minimap affiché.")
+        Print(db.minimapHidden and L("MM_HIDDEN") or L("MM_SHOWN"))
+    elseif cmd == "lang" or cmd == "langue" or cmd == "language" then
+        local lang = strlower(arg or "")
+        if lang == "fr" or lang == "en" then
+            db.lang = lang
+            Print(L("LANG_SET"))
+            Refresh()
+        else
+            Print(L("LANG_USAGE"))
+        end
     elseif cmd == "reset" then
         charData.gains, charData.spent, sessionGain = {}, 0, 0
-        Print("Historique des gains de " .. UnitName("player") .. " remis à zéro.")
+        Print(string.format(L("RESET"), UnitName("player")))
         Refresh()
     elseif cmd == "suppr" and arg ~= "" then
         local found
         for key, c in pairs(db.chars) do
             if strlower(c.name or "") == strlower(arg) and key ~= charKey then db.chars[key] = nil; found = true end
         end
-        Print(found and (arg .. " retiré de la liste.") or ("Personnage introuvable : " .. arg))
+        Print(found and string.format(L("REMOVED"), arg) or string.format(L("NOT_FOUND"), arg))
         Refresh()
     else
-        Print("Commandes :")
-        Print("/jetons : afficher ou masquer la fenêtre")
-        Print("/jetons info : résumé dans le chat")
-        Print("/jetons minimap : afficher ou masquer le bouton de la minimap")
-        Print("/jetons reset : effacer l'historique de gains de ce personnage")
-        Print("/jetons suppr <nom> : retirer un personnage de la liste")
-        Print("/jetons id <numéro|lien> : forcer l'objet suivi")
-        Print("/jetons debug : voir comment les jetons sont détectés")
+        for _, line in ipairs(L("HELP")) do Print(line) end
     end
 end
