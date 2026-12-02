@@ -40,7 +40,7 @@ local LOCALES = {
         },
     },
     en = {
-        TITLE = "Bazaar Tokens", PREFIX = "Tokens",
+        TITLE = "Bazaar Token", PREFIX = "Tokens",
         SRC_CURRENCY = "currency", SRC_ITEM = "item", SRC_NONE = "not found",
         LAST_HOUR = "Last hour", LAST_DAY = "Last 24 h", TODAY = "Today",
         WEEK_AVG = "Daily average (7 d)", SESSION = "Session", PER_HOUR = " / h",
