@@ -1,0 +1,405 @@
+-- Jetons du Bazar : suivi des jetons de bazar par personnage (Ascension CoA, client 3.3.5a)
+local ADDON = "JetonsBazar"
+local PREFIX = "|cffffd100[Jetons]|r "
+
+local f = CreateFrame("Frame", "JetonsBazarEvents")
+local db, charKey, charData
+local lastCount            -- dernière valeur lue pendant cette session (nil = pas encore lue)
+local sessionStart, sessionGain = time(), 0
+local dirty, updateDelay, periodic = true, 0, 0
+
+-- Noms reconnus (anglais + français), en minuscules. Les paquets "100 Bazaar Tokens" sont ignorés.
+local NAMES = {
+    ["bazaar token"] = true, ["bazaar tokens"] = true,
+    ["jeton de bazar"] = true, ["jetons de bazar"] = true,
+    ["jeton bazar"] = true, ["jetons bazar"] = true,
+    ["jeton du bazar"] = true, ["jetons du bazar"] = true,
+}
+local function IsTokenName(name)
+    return name and NAMES[strlower(strtrim(name))] or false
+end
+
+local function Print(msg) DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. msg) end
+
+local function Fmt(n)
+    n = math.floor((n or 0) + 0.5)
+    local s = tostring(math.abs(n))
+    local out = s:reverse():gsub("(%d%d%d)", "%1 "):reverse():gsub("^ ", "")
+    return (n < 0 and "-" or "") .. out
+end
+
+------------------------------------------------------------------------
+-- Lecture du nombre de jetons
+------------------------------------------------------------------------
+local function ItemIDFromLink(link)
+    return link and tonumber(link:match("item:(%d+)"))
+end
+
+-- 1) Onglet Monnaies
+local function ReadCurrency()
+    if not GetCurrencyListSize then return nil end
+    for i = 1, GetCurrencyListSize() do
+        local name, isHeader, _, _, _, count, _, _, itemID = GetCurrencyListInfo(i)
+        if not isHeader and IsTokenName(name) then
+            if itemID and itemID > 0 then db.itemID = db.itemID or itemID end
+            return count or 0, "monnaie"
+        end
+    end
+    return nil
+end
+
+-- 2) Sacs : apprend l'identifiant de l'objet
+local function LearnFromBags()
+    for bag = 0, NUM_BAG_SLOTS do
+        for slot = 1, GetContainerNumSlots(bag) do
+            local link = GetContainerItemLink(bag, slot)
+            if link then
+                local name = link:match("%[(.-)%]")
+                if IsTokenName(name) then
+                    db.itemID = ItemIDFromLink(link)
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
+local function ReadCount()
+    local c, src = ReadCurrency()
+    if c then return c, src end
+    if not db.itemID then LearnFromBags() end
+    if db.itemID then
+        return GetItemCount(db.itemID, true) or 0, "objet " .. db.itemID
+    end
+    return nil, "introuvable"
+end
+
+------------------------------------------------------------------------
+-- Statistiques
+------------------------------------------------------------------------
+local function Prune(c)
+    local limit = time() - 30 * 86400
+    local g = c.gains
+    while g[1] and g[1][1] < limit do table.remove(g, 1) end
+end
+
+local function SumSince(c, t0)
+    local s = 0
+    for _, e in ipairs(c.gains) do if e[1] >= t0 then s = s + e[2] end end
+    return s
+end
+
+local function Midnight()
+    local d = date("*t")
+    d.hour, d.min, d.sec = 0, 0, 0
+    return time(d)
+end
+
+local function Stats(c)
+    local now = time()
+    return {
+        hour  = SumSince(c, now - 3600),
+        day   = SumSince(c, now - 86400),
+        today = SumSince(c, Midnight()),
+        week  = SumSince(c, now - 7 * 86400) / 7,
+    }
+end
+
+------------------------------------------------------------------------
+-- Mise à jour
+------------------------------------------------------------------------
+local Refresh -- défini plus bas (affichage)
+local mm, UpdateMinimapIcon -- définis plus bas (bouton minimap)
+
+local function Update()
+    if not charData then return end
+    local count = ReadCount()
+    if not count then return end
+    -- les 10 premières secondes servent de point de départ (les données du client se chargent)
+    if lastCount and count ~= lastCount and time() - sessionStart > 10 then
+        local delta = count - lastCount
+        if delta > 0 then
+            table.insert(charData.gains, { time(), delta })
+            sessionGain = sessionGain + delta
+        else
+            charData.spent = (charData.spent or 0) - delta
+        end
+    end
+    lastCount = count
+    charData.count = count
+    charData.lastSeen = time()
+    Prune(charData)
+    if Refresh then Refresh() end
+    if UpdateMinimapIcon and mm:IsShown() then UpdateMinimapIcon() end
+end
+
+------------------------------------------------------------------------
+-- Fenêtre
+------------------------------------------------------------------------
+local win = CreateFrame("Frame", "JetonsBazarFrame", UIParent)
+win:SetWidth(280); win:SetHeight(200)
+win:SetPoint("CENTER")
+win:SetBackdrop({
+    bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+    tile = true, tileSize = 16, edgeSize = 16,
+    insets = { left = 4, right = 4, top = 4, bottom = 4 },
+})
+win:SetBackdropColor(0, 0, 0, 0.85)
+win:SetMovable(true); win:EnableMouse(true); win:SetClampedToScreen(true)
+win:RegisterForDrag("LeftButton")
+win:SetScript("OnDragStart", win.StartMoving)
+win:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    local p, _, rp, x, y = self:GetPoint()
+    db.pos = { p, rp, x, y }
+end)
+win:Hide()
+
+local title = win:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+title:SetPoint("TOP", 0, -10)
+title:SetText("Jetons du Bazar")
+
+local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
+close:SetPoint("TOPRIGHT", -2, -2)
+close:SetScript("OnClick", function() win:Hide(); db.shown = false end)
+
+local lines = {}
+local function Line(i)
+    if not lines[i] then
+        local l = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        local r = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        l:SetPoint("TOPLEFT", 14, -30 - (i - 1) * 14)
+        r:SetPoint("TOPRIGHT", -14, -30 - (i - 1) * 14)
+        l:SetJustifyH("LEFT"); r:SetJustifyH("RIGHT")
+        lines[i] = { l = l, r = r }
+    end
+    return lines[i]
+end
+
+local function ClassColor(class)
+    local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+    if c then return string.format("|cff%02x%02x%02x", c.r * 255, c.g * 255, c.b * 255) end
+    return "|cffffffff"
+end
+
+function Refresh()
+    if not win:IsShown() or not charData then return end
+    local n = 0
+    local function Add(left, right)
+        n = n + 1
+        local L = Line(n)
+        L.l:SetText(left or ""); L.r:SetText(right or "")
+        L.l:Show(); L.r:Show()
+    end
+
+    local s = Stats(charData)
+    local elapsed = time() - sessionStart
+    Add("|cffffd100" .. UnitName("player") .. "|r", lastCount and Fmt(lastCount) or "|cffff5555?|r")
+    Add("Dernière heure", "+" .. Fmt(s.hour))
+    Add("Dernières 24 h", "+" .. Fmt(s.day))
+    Add("Aujourd'hui", "+" .. Fmt(s.today))
+    Add("Moyenne / jour (7 j)", Fmt(s.week))
+    if elapsed >= 300 then
+        Add("Session : +" .. Fmt(sessionGain), Fmt(sessionGain * 3600 / elapsed) .. " / h")
+    else
+        Add("Session : +" .. Fmt(sessionGain), "|cff888888(rythme dans " .. math.ceil((300 - elapsed) / 60) .. " min)|r")
+    end
+    Add(" ", " ")
+    Add("|cffffd100Tous les personnages|r", "|cffffd100Jetons  (24 h)|r")
+
+    local list, total, totalDay = {}, 0, 0
+    for key, c in pairs(db.chars) do list[#list + 1] = { key = key, c = c } end
+    table.sort(list, function(a, b) return (a.c.count or 0) > (b.c.count or 0) end)
+    for _, e in ipairs(list) do
+        local d = SumSince(e.c, time() - 86400)
+        total, totalDay = total + (e.c.count or 0), totalDay + d
+        Add(ClassColor(e.c.class) .. (e.c.name or e.key) .. "|r",
+            Fmt(e.c.count or 0) .. "  |cff00ff00(+" .. Fmt(d) .. ")|r")
+    end
+    Add("|cffffd100Total|r", "|cffffd100" .. Fmt(total) .. "|r  |cff00ff00(+" .. Fmt(totalDay) .. ")|r")
+
+    for i = n + 1, #lines do lines[i].l:Hide(); lines[i].r:Hide() end
+    win:SetHeight(40 + n * 14)
+end
+
+win:SetScript("OnShow", function() Refresh() end)
+
+------------------------------------------------------------------------
+-- Bouton autour de la minimap
+------------------------------------------------------------------------
+local DEFAULT_ICON = "Interface\\Icons\\INV_Misc_Coin_17"
+mm = CreateFrame("Button", "JetonsBazarMinimapButton", Minimap)
+mm:SetWidth(31); mm:SetHeight(31)
+mm:SetFrameStrata("MEDIUM"); mm:SetFrameLevel(8)
+mm:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+mm:RegisterForDrag("LeftButton")
+mm:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+
+local mmIcon = mm:CreateTexture(nil, "BACKGROUND")
+mmIcon:SetWidth(20); mmIcon:SetHeight(20)
+mmIcon:SetPoint("TOPLEFT", 7, -5)
+mmIcon:SetTexture(DEFAULT_ICON)
+mmIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+local mmBorder = mm:CreateTexture(nil, "OVERLAY")
+mmBorder:SetWidth(53); mmBorder:SetHeight(53)
+mmBorder:SetPoint("TOPLEFT")
+mmBorder:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+
+local function PlaceMinimapButton()
+    local a = math.rad(db.minimapAngle or 210)
+    local r = (Minimap:GetWidth() / 2) + 10
+    mm:ClearAllPoints()
+    mm:SetPoint("CENTER", Minimap, "CENTER", math.cos(a) * r, math.sin(a) * r)
+end
+
+function UpdateMinimapIcon()
+    local tex
+    if GetCurrencyListSize then
+        for i = 1, GetCurrencyListSize() do
+            local name, isHeader, _, _, _, _, _, icon = GetCurrencyListInfo(i)
+            if not isHeader and IsTokenName(name) and icon then tex = icon break end
+        end
+    end
+    if not tex and db.itemID then tex = GetItemIcon(db.itemID) end
+    mmIcon:SetTexture(tex or DEFAULT_ICON)
+end
+
+local function DragUpdate()
+    local mx, my = Minimap:GetCenter()
+    local cx, cy = GetCursorPosition()
+    local scale = Minimap:GetEffectiveScale()
+    cx, cy = cx / scale, cy / scale
+    db.minimapAngle = math.deg(math.atan2(cy - my, cx - mx)) % 360
+    PlaceMinimapButton()
+end
+
+mm:SetScript("OnDragStart", function(self)
+    self:LockHighlight()
+    self:SetScript("OnUpdate", DragUpdate)
+end)
+mm:SetScript("OnDragStop", function(self)
+    self:SetScript("OnUpdate", nil)
+    self:UnlockHighlight()
+end)
+mm:SetScript("OnClick", function(self, button)
+    if button == "RightButton" then
+        SlashCmdList.JETONSBAZAR("info")
+    else
+        SlashCmdList.JETONSBAZAR("")
+    end
+end)
+mm:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+    GameTooltip:AddLine("Jetons du Bazar")
+    if charData then
+        local st = Stats(charData)
+        GameTooltip:AddDoubleLine("Jetons", lastCount and Fmt(lastCount) or "?", 1, 1, 1, 1, 1, 1)
+        GameTooltip:AddDoubleLine("Dernière heure", "+" .. Fmt(st.hour), 1, 1, 1, 0, 1, 0)
+        GameTooltip:AddDoubleLine("Dernières 24 h", "+" .. Fmt(st.day), 1, 1, 1, 0, 1, 0)
+    end
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine("Clic gauche : afficher / masquer", 0.7, 0.7, 0.7)
+    GameTooltip:AddLine("Clic droit : résumé dans le chat", 0.7, 0.7, 0.7)
+    GameTooltip:AddLine("Glisser : déplacer autour de la carte", 0.7, 0.7, 0.7)
+    GameTooltip:Show()
+end)
+mm:SetScript("OnLeave", function() GameTooltip:Hide() end)
+mm:Hide()
+
+local function ApplyMinimapSetting()
+    if db.minimapHidden then mm:Hide() else PlaceMinimapButton(); UpdateMinimapIcon(); mm:Show() end
+end
+
+------------------------------------------------------------------------
+-- Événements
+------------------------------------------------------------------------
+f:RegisterEvent("PLAYER_LOGIN")
+f:SetScript("OnEvent", function(self, event)
+    if event == "PLAYER_LOGIN" then
+        JetonsBazarDB = JetonsBazarDB or {}
+        db = JetonsBazarDB
+        db.chars = db.chars or {}
+        local name, realm = UnitName("player"), GetRealmName()
+        charKey = realm .. " - " .. name
+        db.chars[charKey] = db.chars[charKey] or { gains = {} }
+        charData = db.chars[charKey]
+        charData.gains = charData.gains or {}
+        charData.name = name
+        charData.realm = realm
+        local _, class = UnitClass("player")
+        charData.class = class
+        if db.pos then
+            win:ClearAllPoints()
+            win:SetPoint(db.pos[1], UIParent, db.pos[2], db.pos[3], db.pos[4])
+        end
+        if db.shown then win:Show() end
+        ApplyMinimapSetting()
+        for _, e in ipairs({ "BAG_UPDATE", "CURRENCY_DISPLAY_UPDATE", "PLAYER_ENTERING_WORLD",
+                             "BANKFRAME_OPENED", "PLAYERBANKSLOTS_CHANGED", "CHAT_MSG_LOOT",
+                             "CHAT_MSG_CURRENCY", "MERCHANT_UPDATE" }) do
+            pcall(self.RegisterEvent, self, e)
+        end
+    end
+    dirty, updateDelay = true, 0.5
+end)
+
+f:SetScript("OnUpdate", function(self, elapsed)
+    if not db then return end
+    periodic = periodic + elapsed
+    if periodic >= 30 then periodic = 0; dirty = true end
+    if dirty then
+        updateDelay = updateDelay - elapsed
+        if updateDelay <= 0 then dirty = false; updateDelay = 0.5; Update() end
+    end
+end)
+
+------------------------------------------------------------------------
+-- Commandes
+------------------------------------------------------------------------
+SLASH_JETONSBAZAR1, SLASH_JETONSBAZAR2 = "/jetons", "/jb"
+SlashCmdList.JETONSBAZAR = function(msg)
+    local cmd, arg = (msg or ""):match("^(%S*)%s*(.-)$")
+    cmd = strlower(cmd or "")
+    if cmd == "" then
+        if win:IsShown() then win:Hide(); db.shown = false else win:Show(); db.shown = true end
+    elseif cmd == "info" then
+        Update()
+        local s = Stats(charData)
+        Print(string.format("%s : %s jetons | heure +%s | 24 h +%s | aujourd'hui +%s",
+            UnitName("player"), lastCount and Fmt(lastCount) or "?", Fmt(s.hour), Fmt(s.day), Fmt(s.today)))
+    elseif cmd == "debug" then
+        local c, src = ReadCount()
+        Print("Lecture : " .. tostring(c) .. " (" .. tostring(src) .. "), itemID = " .. tostring(db.itemID))
+    elseif cmd == "id" then
+        local id = tonumber(arg) or ItemIDFromLink(arg)
+        if id then db.itemID = id; lastCount = nil; Update(); Print("Identifiant de l'objet réglé sur " .. id .. ".")
+        else Print("Usage : /jetons id <numéro> ou glisser l'objet dans le chat.") end
+    elseif cmd == "minimap" then
+        db.minimapHidden = not db.minimapHidden
+        ApplyMinimapSetting()
+        Print(db.minimapHidden and "Bouton de la minimap masqué." or "Bouton de la minimap affiché.")
+    elseif cmd == "reset" then
+        charData.gains, charData.spent, sessionGain = {}, 0, 0
+        Print("Historique des gains de " .. UnitName("player") .. " remis à zéro.")
+        Refresh()
+    elseif cmd == "suppr" and arg ~= "" then
+        local found
+        for key, c in pairs(db.chars) do
+            if strlower(c.name or "") == strlower(arg) and key ~= charKey then db.chars[key] = nil; found = true end
+        end
+        Print(found and (arg .. " retiré de la liste.") or ("Personnage introuvable : " .. arg))
+        Refresh()
+    else
+        Print("Commandes :")
+        Print("/jetons : afficher ou masquer la fenêtre")
+        Print("/jetons info : résumé dans le chat")
+        Print("/jetons minimap : afficher ou masquer le bouton de la minimap")
+        Print("/jetons reset : effacer l'historique de gains de ce personnage")
+        Print("/jetons suppr <nom> : retirer un personnage de la liste")
+        Print("/jetons id <numéro|lien> : forcer l'objet suivi")
+        Print("/jetons debug : voir comment les jetons sont détectés")
+    end
+end

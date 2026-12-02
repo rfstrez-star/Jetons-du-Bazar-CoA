@@ -1,0 +1,7 @@
+## Interface: 30300
+## Title: Jetons du Bazar
+## Notes: Suit les jetons du bazar de chaque personnage et les gains par heure / par jour.
+## Author: Fred
+## Version: 1.1
+## SavedVariables: JetonsBazarDB
+JetonsBazar.lua
