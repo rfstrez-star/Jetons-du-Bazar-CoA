@@ -4,6 +4,8 @@ Addon World of Warcraft pour **Ascension – Conquest of Azeroth** (client 3.3.5
 
 Il suit le nombre de **jetons du bazar** de chacun de vos personnages et calcule vos gains par heure et par jour.
 
+![Fenêtre de l'addon Jetons du Bazar](images/apercu.jpg)
+
 ## Fonctionnalités
 
 - Solde de jetons du personnage connecté.
