@@ -25,12 +25,17 @@ Il suit le nombre de **jetons du bazar** de chacun de vos personnages et calcule
 
 ## Installation
 
-1. Téléchargez le dépôt (bouton **Code → Download ZIP**) ou clonez-le.
-2. Copiez le dossier `JetonsBazar` dans le dossier des addons du jeu, par exemple :
-   `D:\ascension\CoA\Jeu\Interface\AddOns\JetonsBazar\`
-   Le dossier doit contenir directement `JetonsBazar.toc` et `JetonsBazar.lua`.
-3. Lancez le jeu et cochez **Jetons du Bazar** dans la liste des addons.
-4. Tapez `/jetons` ou cliquez sur le bouton de la minimap.
+1. Téléchargez **[JetonsBazar.zip](https://github.com/rfstrez-star/jetons-du-bazar-coa/releases/latest/download/JetonsBazar.zip)** (dernière version, page [Releases](https://github.com/rfstrez-star/jetons-du-bazar-coa/releases)).
+2. Décompressez-le dans le dossier des addons du jeu, par exemple `D:\ascension\CoA\Jeu\Interface\AddOns\`.
+3. Vérifiez que vous obtenez exactement ceci :
+   ```
+   Interface\AddOns\JetonsBazar\JetonsBazar.toc
+   Interface\AddOns\JetonsBazar\JetonsBazar.lua
+   ```
+4. Lancez le jeu et cochez **Jetons du Bazar** dans la liste des addons.
+5. Tapez `/jetons` ou cliquez sur le bouton de la minimap.
+
+> **Important :** le dossier doit s'appeler exactement `JetonsBazar`, comme le fichier `JetonsBazar.toc`, sinon le jeu n'affiche pas l'addon. N'utilisez pas le bouton **Code → Download ZIP** de GitHub : il donne un dossier `jetons-du-bazar-coa-main` qui contient un sous-dossier, et l'addon n'apparaît pas. Si c'est ce que vous avez, déplacez le sous-dossier `JetonsBazar` directement dans `AddOns` et supprimez le reste.
 
 ## Commandes
 
@@ -59,7 +64,8 @@ Il suit le nombre de **jetons du bazar** de chacun de vos personnages et calcule
 
 **Bazaar Token** tracks the Bazaar Tokens of each of your characters on Ascension – Conquest of Azeroth (client 3.3.5a) and shows how many tokens you gain per hour and per day.
 
-- **Install:** copy the `JetonsBazar` folder into `Interface\AddOns`, then enable **Bazaar Token** in the AddOns list.
+- **Install:** download **[JetonsBazar.zip](https://github.com/rfstrez-star/jetons-du-bazar-coa/releases/latest/download/JetonsBazar.zip)** from the [Releases](https://github.com/rfstrez-star/jetons-du-bazar-coa/releases) page and extract it into `Interface\AddOns`. You must end up with `Interface\AddOns\JetonsBazar\JetonsBazar.toc`. Then restart the game and enable **Bazaar Token** in the AddOns list.
+- **Folder name matters:** the folder must be named exactly `JetonsBazar` (same name as `JetonsBazar.toc`), otherwise the game does not list the addon. Do not use GitHub's **Code → Download ZIP** button: it gives a `jetons-du-bazar-coa-main` folder with the addon nested inside, which the game ignores. If that is what you have, move the inner `JetonsBazar` folder straight into `AddOns` and delete the rest.
 - **Language:** type `/jetons lang en` (or shift-click the minimap button) to switch to English, and `/jetons lang fr` to switch back to French.
 - **Window:** drag the corner handle to resize it. Right-click the handle, or type `/jetons size`, to reset the size.
 - **Lock:** click the padlock in the top-left corner, ctrl-click the minimap button, or type `/jetons lock` to lock the window in place.
