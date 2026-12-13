@@ -25,7 +25,7 @@ Il suit le nombre de **jetons du bazar** de chacun de vos personnages et calcule
 
 ## Installation
 
-1. Téléchargez **[JetonsBazar.zip](https://github.com/rfstrez-star/jetons-du-bazar-coa/releases/latest/download/JetonsBazar.zip)** (dernière version, page [Releases](https://github.com/rfstrez-star/jetons-du-bazar-coa/releases)).
+1. Téléchargez **[JetonsBazar.zip](https://github.com/rfstrez-star/jetons-du-bazar-coa/raw/main/JetonsBazar.zip)** (fichier `JetonsBazar.zip` à la racine du dépôt).
 2. Décompressez-le dans le dossier des addons du jeu, par exemple `D:\ascension\CoA\Jeu\Interface\AddOns\`.
 3. Vérifiez que vous obtenez exactement ceci :
    ```
@@ -64,7 +64,7 @@ Il suit le nombre de **jetons du bazar** de chacun de vos personnages et calcule
 
 **Bazaar Token** tracks the Bazaar Tokens of each of your characters on Ascension – Conquest of Azeroth (client 3.3.5a) and shows how many tokens you gain per hour and per day.
 
-- **Install:** download **[JetonsBazar.zip](https://github.com/rfstrez-star/jetons-du-bazar-coa/releases/latest/download/JetonsBazar.zip)** from the [Releases](https://github.com/rfstrez-star/jetons-du-bazar-coa/releases) page and extract it into `Interface\AddOns`. You must end up with `Interface\AddOns\JetonsBazar\JetonsBazar.toc`. Then restart the game and enable **Bazaar Token** in the AddOns list.
+- **Install:** download **[JetonsBazar.zip](https://github.com/rfstrez-star/jetons-du-bazar-coa/raw/main/JetonsBazar.zip)** (the `JetonsBazar.zip` file at the root of this repository) and extract it into `Interface\AddOns`. You must end up with `Interface\AddOns\JetonsBazar\JetonsBazar.toc`. Then restart the game and enable **Bazaar Token** in the AddOns list.
 - **Folder name matters:** the folder must be named exactly `JetonsBazar` (same name as `JetonsBazar.toc`), otherwise the game does not list the addon. Do not use GitHub's **Code → Download ZIP** button: it gives a `jetons-du-bazar-coa-main` folder with the addon nested inside, which the game ignores. If that is what you have, move the inner `JetonsBazar` folder straight into `AddOns` and delete the rest.
 - **Language:** type `/jetons lang en` (or shift-click the minimap button) to switch to English, and `/jetons lang fr` to switch back to French.
 - **Window:** drag the corner handle to resize it. Right-click the handle, or type `/jetons size`, to reset the size.
