@@ -1,9 +1,21 @@
 ## Interface: 30300
 ## Title: Bazaar Token
 ## Title-frFR: Jetons du Bazar
-## Notes: Tracks Bazaar Tokens for each character, with tokens gained per hour and per day.
+## Title-deDE: Basarmarken
+## Title-esES: Fichas del Bazar
+## Title-esMX: Fichas del Bazar
+## Title-ruRU: Жетоны Базара
+## Title-itIT: Gettoni del Bazar
+## Title-ptBR: Fichas do Bazar
+## Notes: Tracks Bazaar Tokens for each character, with tokens gained per hour and per day. FR, EN, DE, ES, RU, IT, PT.
 ## Notes-frFR: Suit les jetons du bazar de chaque personnage, avec les gains par heure et par jour.
+## Notes-deDE: Zählt die Basarmarken jedes Charakters, mit den Gewinnen pro Stunde und pro Tag.
+## Notes-esES: Cuenta las Fichas del Bazar de cada personaje, con las ganancias por hora y por día.
+## Notes-esMX: Cuenta las Fichas del Bazar de cada personaje, con las ganancias por hora y por día.
+## Notes-ruRU: Считает Жетоны Базара каждого персонажа и заработок в час и в день.
+## Notes-itIT: Conta i Gettoni del Bazar di ogni personaggio, con i guadagni all'ora e al giorno.
+## Notes-ptBR: Conta as Fichas do Bazar de cada personagem, com os ganhos por hora e por dia.
 ## Author: Fred
-## Version: 1.4
+## Version: 1.5
 ## SavedVariables: JetonsBazarDB
 JetonsBazar.lua
