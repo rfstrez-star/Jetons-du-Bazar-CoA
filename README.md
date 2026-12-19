@@ -79,3 +79,14 @@ Il suit le nombre de **jetons du bazar** de chacun de vos personnages et calcule
 - 🇷🇺 **Русский:** Жетоны Базара считает жетоны всех ваших персонажей (шрифт с кириллицей включён). Выберите язык командой `/jetons lang ru`.
 - 🇮🇹 **Italiano:** Gettoni del Bazar conta i gettoni di tutti i tuoi personaggi. Scegli la lingua con `/jetons lang it`.
 - 🇧🇷 **Português:** Fichas do Bazar conta as fichas de todos os seus personagens. Escolha o idioma com `/jetons lang pt`.
+
+---
+
+## Contact & autres addons / Contact & other addons
+
+- **Contact :** [addons.coa.strez@gmail.com](mailto:addons.coa.strez@gmail.com)
+- **Nos addons CoA / Our CoA addons:**
+  - [Stones of Retreat CoA](https://github.com/rfstrez-star/Stones-of-Retreat-CoA) : pierres de retraite / Stones of Retreat
+  - [CoA Translate by Strez](https://github.com/rfstrez-star/CoA-Traduction-FR-By-Strez) : traduction du jeu (FR, DE, ES, RU, IT, PT) / game translation
+  - [Bazaar Token / Jetons du Bazar](https://github.com/rfstrez-star/Jetons-du-Bazar-CoA) : suivi des jetons du Bazar / Bazaar token tracker
+  - [Tous les dépôts / All repositories](https://github.com/rfstrez-star?tab=repositories)
