@@ -8,8 +8,22 @@ local sessionStart, sessionGain = time(), 0
 local dirty, updateDelay, periodic = true, 0, 0
 
 ------------------------------------------------------------------------
--- Langues (fr / en)
+-- Langues (fr / en / de / es / ru / it / pt)
 ------------------------------------------------------------------------
+-- Même choix de langues que l'addon de traduction CoA Translate by Strez,
+-- plus l'anglais. Le russe utilise une police cyrillique fournie avec l'addon.
+local LANGS = { "fr", "en", "de", "es", "ru", "it", "pt" }
+local LANG_NAMES = {
+    fr = "Français", en = "English", de = "Deutsch", es = "Español",
+    ru = "Русский", it = "Italiano", pt = "Português",
+}
+-- Codes du client (GetLocale) et de CoA Translate (CoAFR_Reglages.langue)
+local LOCALE_TO_LANG = {
+    frFR = "fr", enUS = "en", enGB = "en", deDE = "de", esES = "es", esMX = "es",
+    ruRU = "ru", itIT = "it", ptBR = "pt", ptPT = "pt",
+}
+local FONT_CYR = "Interface\\AddOns\\JetonsBazar\\Fonts\\DejaVuSansCondensed.ttf"
+
 local LOCALES = {
     fr = {
         TITLE = "Jetons du Bazar", PREFIX = "Jetons", THOUSANDS = " ",
@@ -19,7 +33,7 @@ local LOCALES = {
         RATE_IN = "(rythme dans %d min)", ALL_CHARS = "Tous les personnages", TOKENS_24H = "Jetons (24 h)",
         TOTAL = "Total", TOKENS = "Jetons",
         TIP_LEFT = "Clic gauche : afficher / masquer", TIP_RIGHT = "Clic droit : résumé dans le chat",
-        TIP_SHIFT = "Maj + clic : passer en anglais", TIP_DRAG = "Glisser : déplacer autour de la minimap",
+        TIP_SHIFT = "Maj + clic : choisir la langue", TIP_DRAG = "Glisser : déplacer autour de la minimap",
         TIP_RESIZE = "Glisser pour redimensionner. Clic droit : taille par défaut.",
         TIP_LOCK = "Ctrl + clic : verrouiller / déverrouiller la fenêtre",
         LOCKED = "Fenêtre verrouillée : elle ne peut plus être déplacée ni redimensionnée.", UNLOCKED = "Fenêtre déverrouillée : vous pouvez de nouveau la déplacer et la redimensionner.",
@@ -30,14 +44,16 @@ local LOCALES = {
         MM_HIDDEN = "Bouton de la minimap masqué.", MM_SHOWN = "Bouton de la minimap affiché.",
         RESET = "Historique des gains de %s remis à zéro.",
         REMOVED = "%s retiré de la liste.", NOT_FOUND = "Personnage introuvable : %s",
-        LANG_SET = "Langue réglée sur le français.", LANG_USAGE = "Usage : /jetons lang fr (français) ou /jetons lang en (anglais)",
+        LANG_SET = "Langue réglée sur le français.", LANG_USAGE = "Usage : /jetons lang fr | en | de | es | ru | it | pt | auto",
+        LANG_AUTO = "Automatique (langue du jeu)", LANG_AUTO_SET = "Langue automatique : %s.",
+        LANG_BTN = "Langue : %s. Cliquez pour en changer.", LANG_TITLE = "Langue",
         SIZE_RESET = "Taille de la fenêtre réinitialisée.",
         HELP = {
             "Commandes (/jetons, /jb ou /bazaar) :",
             "/jetons : afficher ou masquer la fenêtre",
             "/jetons info : résumé dans le chat",
             "/jetons minimap : afficher ou masquer le bouton de la minimap",
-            "/jetons lang fr | en : passer en français ou en anglais",
+            "/jetons lang <code> : choisir la langue (fr, en, de, es, ru, it, pt, auto)",
             "/jetons taille : remettre la fenêtre à sa taille par défaut",
             "/jetons verrou : verrouiller ou déverrouiller la position de la fenêtre",
             "/jetons reset : effacer l'historique de gains de ce personnage",
@@ -54,7 +70,7 @@ local LOCALES = {
         RATE_IN = "(rate shown in %d min)", ALL_CHARS = "All characters", TOKENS_24H = "Tokens (last 24h)",
         TOTAL = "Total", TOKENS = "Tokens",
         TIP_LEFT = "Left-click: show / hide the window", TIP_RIGHT = "Right-click: print a summary in chat",
-        TIP_SHIFT = "Shift-click: switch to French", TIP_DRAG = "Drag: move around the minimap",
+        TIP_SHIFT = "Shift-click: choose the language", TIP_DRAG = "Drag: move around the minimap",
         TIP_RESIZE = "Drag to resize. Right-click to reset the size.",
         TIP_LOCK = "Ctrl-click: lock / unlock the window",
         LOCKED = "Window locked: it can no longer be moved or resized.", UNLOCKED = "Window unlocked: you can move and resize it again.",
@@ -65,14 +81,16 @@ local LOCALES = {
         MM_HIDDEN = "Minimap button hidden.", MM_SHOWN = "Minimap button shown.",
         RESET = "%s's gain history has been cleared.",
         REMOVED = "%s has been removed from the list.", NOT_FOUND = "Character not found: %s",
-        LANG_SET = "Language set to English.", LANG_USAGE = "Usage: /jetons lang en (English) or /jetons lang fr (French)",
+        LANG_SET = "Language set to English.", LANG_USAGE = "Usage: /jetons lang fr | en | de | es | ru | it | pt | auto",
+        LANG_AUTO = "Automatic (game language)", LANG_AUTO_SET = "Automatic language: %s.",
+        LANG_BTN = "Language: %s. Click to change it.", LANG_TITLE = "Language",
         SIZE_RESET = "Window size reset.",
         HELP = {
             "Commands (/jetons, /jb or /bazaar):",
             "/jetons - show or hide the window",
             "/jetons info - print a summary in chat",
             "/jetons minimap - show or hide the minimap button",
-            "/jetons lang en | fr - switch between English and French",
+            "/jetons lang <code> - choose the language (fr, en, de, es, ru, it, pt, auto)",
             "/jetons size - reset the window size",
             "/jetons lock - lock or unlock the window position",
             "/jetons reset - clear this character's gain history",
@@ -81,18 +99,221 @@ local LOCALES = {
             "/jetons debug - show how tokens are detected",
         },
     },
+    de = {
+        TITLE = "Basarmarken", PREFIX = "Basarmarken", THOUSANDS = ".",
+        SRC_CURRENCY = "Währung", SRC_ITEM = "Gegenstand", SRC_NONE = "nicht gefunden",
+        LAST_HOUR = "Letzte Stunde", LAST_DAY = "Letzte 24 Std.", TODAY = "Heute",
+        WEEK_AVG = "Tagesdurchschnitt (7 Tage)", SESSION = "Sitzung: +%s", PER_HOUR = "%s pro Std.",
+        RATE_IN = "(Rate in %d Min.)", ALL_CHARS = "Alle Charaktere", TOKENS_24H = "Marken (24 Std.)",
+        TOTAL = "Gesamt", TOKENS = "Marken",
+        TIP_LEFT = "Linksklick: Fenster ein- / ausblenden", TIP_RIGHT = "Rechtsklick: Zusammenfassung im Chat",
+        TIP_SHIFT = "Umschalt + Klick: Sprache wählen", TIP_DRAG = "Ziehen: um die Minikarte verschieben",
+        TIP_RESIZE = "Ziehen, um die Größe zu ändern. Rechtsklick: Standardgröße.",
+        TIP_LOCK = "Strg + Klick: Fenster sperren / entsperren",
+        LOCKED = "Fenster gesperrt: Es kann nicht mehr verschoben oder in der Größe geändert werden.", UNLOCKED = "Fenster entsperrt: Du kannst es wieder verschieben und seine Größe ändern.",
+        LOCK_BTN_LOCKED = "Fenster gesperrt. Klicken zum Entsperren.", LOCK_BTN_UNLOCKED = "Fenster entsperrt. Klicken zum Sperren.",
+        INFO = "%s: %s Marken | letzte Stunde +%s | 24 Std. +%s | heute +%s",
+        DEBUG = "Erkennung: %s (%s), Gegenstands-ID = %s",
+        ID_SET = "Gegenstands-ID auf %d gesetzt.", ID_USAGE = "Verwendung: /jetons id <Nummer>, oder den Gegenstand per Umschalt + Klick in die Chatzeile einfügen.",
+        MM_HIDDEN = "Minikarten-Button ausgeblendet.", MM_SHOWN = "Minikarten-Button eingeblendet.",
+        RESET = "Verlauf der Gewinne von %s gelöscht.",
+        REMOVED = "%s wurde aus der Liste entfernt.", NOT_FOUND = "Charakter nicht gefunden: %s",
+        LANG_SET = "Sprache auf Deutsch eingestellt.", LANG_USAGE = "Verwendung: /jetons lang fr | en | de | es | ru | it | pt | auto",
+        LANG_AUTO = "Automatisch (Spielsprache)", LANG_AUTO_SET = "Automatische Sprache: %s.",
+        LANG_BTN = "Sprache: %s. Klicken zum Ändern.", LANG_TITLE = "Sprache",
+        SIZE_RESET = "Fenstergröße zurückgesetzt.",
+        HELP = {
+            "Befehle (/jetons, /jb oder /bazaar):",
+            "/jetons - Fenster ein- oder ausblenden",
+            "/jetons info - Zusammenfassung im Chat",
+            "/jetons minimap - Minikarten-Button ein- oder ausblenden",
+            "/jetons lang <Code> - Sprache wählen (fr, en, de, es, ru, it, pt, auto)",
+            "/jetons size - Fenstergröße zurücksetzen",
+            "/jetons lock - Fensterposition sperren oder entsperren",
+            "/jetons reset - Gewinnverlauf dieses Charakters löschen",
+            "/jetons remove <Name> - Charakter aus der Liste entfernen",
+            "/jetons id <Nummer|Link> - verfolgten Gegenstand festlegen",
+            "/jetons debug - zeigen, wie die Marken erkannt werden",
+        },
+    },
+    es = {
+        TITLE = "Fichas del Bazar", PREFIX = "Fichas del Bazar", THOUSANDS = ".",
+        SRC_CURRENCY = "moneda", SRC_ITEM = "objeto", SRC_NONE = "no encontrado",
+        LAST_HOUR = "Última hora", LAST_DAY = "Últimas 24 h", TODAY = "Hoy",
+        WEEK_AVG = "Media diaria (7 días)", SESSION = "Sesión: +%s", PER_HOUR = "%s / h",
+        RATE_IN = "(ritmo en %d min)", ALL_CHARS = "Todos los personajes", TOKENS_24H = "Fichas (24 h)",
+        TOTAL = "Total", TOKENS = "Fichas",
+        TIP_LEFT = "Clic izquierdo: mostrar / ocultar la ventana", TIP_RIGHT = "Clic derecho: resumen en el chat",
+        TIP_SHIFT = "Mayús + clic: elegir el idioma", TIP_DRAG = "Arrastrar: mover alrededor del minimapa",
+        TIP_RESIZE = "Arrastra para cambiar el tamaño. Clic derecho: tamaño por defecto.",
+        TIP_LOCK = "Ctrl + clic: bloquear / desbloquear la ventana",
+        LOCKED = "Ventana bloqueada: ya no se puede mover ni cambiar de tamaño.", UNLOCKED = "Ventana desbloqueada: puedes volver a moverla y cambiar su tamaño.",
+        LOCK_BTN_LOCKED = "Ventana bloqueada. Haz clic para desbloquearla.", LOCK_BTN_UNLOCKED = "Ventana desbloqueada. Haz clic para bloquearla.",
+        INFO = "%s: %s fichas | última hora +%s | 24 h +%s | hoy +%s",
+        DEBUG = "Detección: %s (%s), ID del objeto = %s",
+        ID_SET = "ID del objeto seguido: %d.", ID_USAGE = "Uso: /jetons id <número>, o Mayús + clic en el objeto para enlazarlo en el chat.",
+        MM_HIDDEN = "Botón del minimapa oculto.", MM_SHOWN = "Botón del minimapa visible.",
+        RESET = "Historial de ganancias de %s borrado.",
+        REMOVED = "%s se ha quitado de la lista.", NOT_FOUND = "Personaje no encontrado: %s",
+        LANG_SET = "Idioma cambiado a español.", LANG_USAGE = "Uso: /jetons lang fr | en | de | es | ru | it | pt | auto",
+        LANG_AUTO = "Automático (idioma del juego)", LANG_AUTO_SET = "Idioma automático: %s.",
+        LANG_BTN = "Idioma: %s. Haz clic para cambiarlo.", LANG_TITLE = "Idioma",
+        SIZE_RESET = "Tamaño de la ventana restablecido.",
+        HELP = {
+            "Comandos (/jetons, /jb o /bazaar):",
+            "/jetons - mostrar u ocultar la ventana",
+            "/jetons info - resumen en el chat",
+            "/jetons minimap - mostrar u ocultar el botón del minimapa",
+            "/jetons lang <código> - elegir el idioma (fr, en, de, es, ru, it, pt, auto)",
+            "/jetons size - restablecer el tamaño de la ventana",
+            "/jetons lock - bloquear o desbloquear la posición de la ventana",
+            "/jetons reset - borrar el historial de ganancias de este personaje",
+            "/jetons remove <nombre> - quitar un personaje de la lista",
+            "/jetons id <número|enlace> - forzar el objeto seguido",
+            "/jetons debug - ver cómo se detectan las fichas",
+        },
+    },
+    ru = {
+        TITLE = "Жетоны Базара", PREFIX = "Жетоны Базара", THOUSANDS = " ",
+        SRC_CURRENCY = "валюта", SRC_ITEM = "предмет", SRC_NONE = "не найдено",
+        LAST_HOUR = "Последний час", LAST_DAY = "Последние 24 ч", TODAY = "Сегодня",
+        WEEK_AVG = "В среднем за день (7 дн.)", SESSION = "Сеанс: +%s", PER_HOUR = "%s в час",
+        RATE_IN = "(темп через %d мин.)", ALL_CHARS = "Все персонажи", TOKENS_24H = "Жетоны (24 ч)",
+        TOTAL = "Всего", TOKENS = "Жетоны",
+        TIP_LEFT = "Левый клик: показать / скрыть окно", TIP_RIGHT = "Правый клик: сводка в чат",
+        TIP_SHIFT = "Shift + клик: выбрать язык", TIP_DRAG = "Перетаскивание: двигать вокруг миникарты",
+        TIP_RESIZE = "Потяните, чтобы изменить размер. Правый клик: размер по умолчанию.",
+        TIP_LOCK = "Ctrl + клик: закрепить / открепить окно",
+        LOCKED = "Окно закреплено: его больше нельзя перемещать или менять его размер.", UNLOCKED = "Окно откреплено: его снова можно перемещать и менять его размер.",
+        LOCK_BTN_LOCKED = "Окно закреплено. Нажмите, чтобы открепить.", LOCK_BTN_UNLOCKED = "Окно откреплено. Нажмите, чтобы закрепить.",
+        INFO = "%s: жетонов %s | за час +%s | за 24 ч +%s | сегодня +%s",
+        DEBUG = "Обнаружение: %s (%s), ID предмета = %s",
+        ID_SET = "ID отслеживаемого предмета: %d.", ID_USAGE = "Использование: /jetons id <номер> или Shift + клик по предмету, чтобы вставить его в чат.",
+        MM_HIDDEN = "Кнопка у миникарты скрыта.", MM_SHOWN = "Кнопка у миникарты показана.",
+        RESET = "История заработка персонажа %s очищена.",
+        REMOVED = "%s удалён из списка.", NOT_FOUND = "Персонаж не найден: %s",
+        LANG_SET = "Выбран русский язык.", LANG_USAGE = "Использование: /jetons lang fr | en | de | es | ru | it | pt | auto",
+        LANG_AUTO = "Автоматически (язык игры)", LANG_AUTO_SET = "Автоматический язык: %s.",
+        LANG_BTN = "Язык: %s. Нажмите, чтобы сменить.", LANG_TITLE = "Язык",
+        SIZE_RESET = "Размер окна сброшен.",
+        HELP = {
+            "Команды (/jetons, /jb или /bazaar):",
+            "/jetons - показать или скрыть окно",
+            "/jetons info - сводка в чат",
+            "/jetons minimap - показать или скрыть кнопку у миникарты",
+            "/jetons lang <код> - выбрать язык (fr, en, de, es, ru, it, pt, auto)",
+            "/jetons size - сбросить размер окна",
+            "/jetons lock - закрепить или открепить окно",
+            "/jetons reset - очистить историю заработка этого персонажа",
+            "/jetons remove <имя> - удалить персонажа из списка",
+            "/jetons id <номер|ссылка> - задать отслеживаемый предмет",
+            "/jetons debug - показать, как определяются жетоны",
+        },
+    },
+    it = {
+        TITLE = "Gettoni del Bazar", PREFIX = "Gettoni del Bazar", THOUSANDS = ".",
+        SRC_CURRENCY = "valuta", SRC_ITEM = "oggetto", SRC_NONE = "non trovato",
+        LAST_HOUR = "Ultima ora", LAST_DAY = "Ultime 24 ore", TODAY = "Oggi",
+        WEEK_AVG = "Media giornaliera (7 giorni)", SESSION = "Sessione: +%s", PER_HOUR = "%s / ora",
+        RATE_IN = "(ritmo tra %d min)", ALL_CHARS = "Tutti i personaggi", TOKENS_24H = "Gettoni (24 h)",
+        TOTAL = "Totale", TOKENS = "Gettoni",
+        TIP_LEFT = "Clic sinistro: mostra / nascondi la finestra", TIP_RIGHT = "Clic destro: riepilogo in chat",
+        TIP_SHIFT = "Maiusc + clic: scegli la lingua", TIP_DRAG = "Trascina: sposta intorno alla minimappa",
+        TIP_RESIZE = "Trascina per ridimensionare. Clic destro: dimensione predefinita.",
+        TIP_LOCK = "Ctrl + clic: blocca / sblocca la finestra",
+        LOCKED = "Finestra bloccata: non può più essere spostata né ridimensionata.", UNLOCKED = "Finestra sbloccata: puoi di nuovo spostarla e ridimensionarla.",
+        LOCK_BTN_LOCKED = "Finestra bloccata. Clicca per sbloccarla.", LOCK_BTN_UNLOCKED = "Finestra sbloccata. Clicca per bloccarla.",
+        INFO = "%s: %s gettoni | ultima ora +%s | 24 h +%s | oggi +%s",
+        DEBUG = "Rilevamento: %s (%s), ID oggetto = %s",
+        ID_SET = "ID dell'oggetto impostato su %d.", ID_USAGE = "Uso: /jetons id <numero>, oppure Maiusc + clic sull'oggetto per inserirlo in chat.",
+        MM_HIDDEN = "Pulsante della minimappa nascosto.", MM_SHOWN = "Pulsante della minimappa visibile.",
+        RESET = "Cronologia dei guadagni di %s azzerata.",
+        REMOVED = "%s è stato rimosso dall'elenco.", NOT_FOUND = "Personaggio non trovato: %s",
+        LANG_SET = "Lingua impostata su italiano.", LANG_USAGE = "Uso: /jetons lang fr | en | de | es | ru | it | pt | auto",
+        LANG_AUTO = "Automatica (lingua del gioco)", LANG_AUTO_SET = "Lingua automatica: %s.",
+        LANG_BTN = "Lingua: %s. Clicca per cambiarla.", LANG_TITLE = "Lingua",
+        SIZE_RESET = "Dimensione della finestra ripristinata.",
+        HELP = {
+            "Comandi (/jetons, /jb o /bazaar):",
+            "/jetons - mostra o nascondi la finestra",
+            "/jetons info - riepilogo in chat",
+            "/jetons minimap - mostra o nascondi il pulsante della minimappa",
+            "/jetons lang <codice> - scegli la lingua (fr, en, de, es, ru, it, pt, auto)",
+            "/jetons size - ripristina la dimensione della finestra",
+            "/jetons lock - blocca o sblocca la posizione della finestra",
+            "/jetons reset - cancella la cronologia dei guadagni di questo personaggio",
+            "/jetons remove <nome> - rimuovi un personaggio dall'elenco",
+            "/jetons id <numero|link> - forza l'oggetto seguito",
+            "/jetons debug - mostra come vengono rilevati i gettoni",
+        },
+    },
+    pt = {
+        TITLE = "Fichas do Bazar", PREFIX = "Fichas do Bazar", THOUSANDS = ".",
+        SRC_CURRENCY = "moeda", SRC_ITEM = "item", SRC_NONE = "não encontrado",
+        LAST_HOUR = "Última hora", LAST_DAY = "Últimas 24 h", TODAY = "Hoje",
+        WEEK_AVG = "Média diária (7 dias)", SESSION = "Sessão: +%s", PER_HOUR = "%s / h",
+        RATE_IN = "(ritmo em %d min)", ALL_CHARS = "Todos os personagens", TOKENS_24H = "Fichas (24 h)",
+        TOTAL = "Total", TOKENS = "Fichas",
+        TIP_LEFT = "Clique esquerdo: mostrar / ocultar a janela", TIP_RIGHT = "Clique direito: resumo no chat",
+        TIP_SHIFT = "Shift + clique: escolher o idioma", TIP_DRAG = "Arrastar: mover ao redor do minimapa",
+        TIP_RESIZE = "Arraste para redimensionar. Clique direito: tamanho padrão.",
+        TIP_LOCK = "Ctrl + clique: travar / destravar a janela",
+        LOCKED = "Janela travada: ela não pode mais ser movida nem redimensionada.", UNLOCKED = "Janela destravada: você pode movê-la e redimensioná-la novamente.",
+        LOCK_BTN_LOCKED = "Janela travada. Clique para destravar.", LOCK_BTN_UNLOCKED = "Janela destravada. Clique para travá-la.",
+        INFO = "%s: %s fichas | última hora +%s | 24 h +%s | hoje +%s",
+        DEBUG = "Detecção: %s (%s), ID do item = %s",
+        ID_SET = "ID do item definido como %d.", ID_USAGE = "Uso: /jetons id <número>, ou Shift + clique no item para colocá-lo no chat.",
+        MM_HIDDEN = "Botão do minimapa oculto.", MM_SHOWN = "Botão do minimapa visível.",
+        RESET = "Histórico de ganhos de %s apagado.",
+        REMOVED = "%s foi removido da lista.", NOT_FOUND = "Personagem não encontrado: %s",
+        LANG_SET = "Idioma definido como português.", LANG_USAGE = "Uso: /jetons lang fr | en | de | es | ru | it | pt | auto",
+        LANG_AUTO = "Automático (idioma do jogo)", LANG_AUTO_SET = "Idioma automático: %s.",
+        LANG_BTN = "Idioma: %s. Clique para mudar.", LANG_TITLE = "Idioma",
+        SIZE_RESET = "Tamanho da janela redefinido.",
+        HELP = {
+            "Comandos (/jetons, /jb ou /bazaar):",
+            "/jetons - mostrar ou ocultar a janela",
+            "/jetons info - resumo no chat",
+            "/jetons minimap - mostrar ou ocultar o botão do minimapa",
+            "/jetons lang <código> - escolher o idioma (fr, en, de, es, ru, it, pt, auto)",
+            "/jetons size - redefinir o tamanho da janela",
+            "/jetons lock - travar ou destravar a posição da janela",
+            "/jetons reset - apagar o histórico de ganhos deste personagem",
+            "/jetons remove <nome> - remover um personagem da lista",
+            "/jetons id <número|link> - forçar o item seguido",
+            "/jetons debug - ver como as fichas são detectadas",
+        },
+    },
 }
+
+-- Langue choisie, sinon celle de CoA Translate, sinon celle du client.
+local function AutoLang()
+    local coa = CoAFR_Reglages and CoAFR_Reglages.langue
+    if coa and LOCALE_TO_LANG[coa] then return LOCALE_TO_LANG[coa] end
+    if not coa and IsAddOnLoaded and IsAddOnLoaded("CoA_FR") then return "fr" end
+    return LOCALE_TO_LANG[GetLocale()] or "en"
+end
+local function CurrentLang()
+    local lang = db and db.lang
+    if lang and LOCALES[lang] then return lang end
+    return AutoLang()
+end
 local function L(key)
-    local lang = (db and db.lang) or (GetLocale() == "frFR" and "fr" or "en")
-    return (LOCALES[lang] or LOCALES.fr)[key] or LOCALES.fr[key]
+    return LOCALES[CurrentLang()][key] or LOCALES.en[key] or LOCALES.fr[key]
 end
 
--- Noms reconnus (anglais + français), en minuscules. Les paquets "100 Bazaar Tokens" sont ignorés.
+-- Noms reconnus, en minuscules (anglais, français et noms utilisés par
+-- CoA Translate dans les autres langues). Les paquets "100 Bazaar Tokens" sont ignorés.
 local NAMES = {
     ["bazaar token"] = true, ["bazaar tokens"] = true,
     ["jeton de bazar"] = true, ["jetons de bazar"] = true,
     ["jeton bazar"] = true, ["jetons bazar"] = true,
     ["jeton du bazar"] = true, ["jetons du bazar"] = true,
+    ["basarmarke"] = true, ["basarmarken"] = true,
+    ["ficha del bazar"] = true, ["fichas del bazar"] = true,
+    ["жетон базара"] = true, ["жетоны базара"] = true,
+    ["gettone del bazar"] = true, ["gettoni del bazar"] = true,
+    ["ficha do bazar"] = true, ["fichas do bazar"] = true,
 }
 local function IsTokenName(name)
     return name and NAMES[strlower(strtrim(name))] or false
@@ -115,6 +336,58 @@ local function Fmt(n)
     local out = s:reverse():gsub("(%d%d%d)", "%1" .. sep):reverse()
     if out:sub(1, #sep) == sep then out = out:sub(#sep + 1) end
     return (n < 0 and "-" or "") .. out
+end
+
+------------------------------------------------------------------------
+-- Polices : les polices du client anglais n'ont pas l'alphabet cyrillique.
+-- En russe, les textes de l'addon (fenêtre, bulles d'aide) passent sur la
+-- police DejaVu fournie dans le dossier Fonts.
+------------------------------------------------------------------------
+local fontObjects = {}
+local function MakeFont(name, base)
+    local fo = CreateFont(name)
+    fo:CopyFontObject(base)
+    fontObjects[#fontObjects + 1] = { fo, base }
+    return fo
+end
+local fontTitle = MakeFont("JetonsBazarFontTitle", GameFontNormal)
+local fontLine = MakeFont("JetonsBazarFontLine", GameFontHighlightSmall)
+-- toujours en cyrillique : pour écrire « Русский » dans la liste des langues
+local fontCyr = CreateFont("JetonsBazarFontCyr")
+fontCyr:CopyFontObject(GameFontHighlightSmall)
+do local _, size, flags = GameFontHighlightSmall:GetFont(); fontCyr:SetFont(FONT_CYR, size, flags) end
+
+local function ApplyFonts()
+    local cyr = CurrentLang() == "ru"
+    for _, e in ipairs(fontObjects) do
+        e[1]:CopyFontObject(e[2])
+        if cyr then
+            local _, size, flags = e[2]:GetFont()
+            e[1]:SetFont(FONT_CYR, size, flags)
+        end
+    end
+end
+
+-- Bulles d'aide : police cyrillique le temps de l'affichage, puis on remet
+-- les polices d'origine quand la bulle se ferme.
+local tipFonts
+local function TipFonts()
+    if tipFonts or CurrentLang() ~= "ru" then return end
+    tipFonts = {}
+    for _, fo in ipairs({ GameTooltipHeaderText, GameTooltipText, GameTooltipTextSmall }) do
+        local path, size, flags = fo:GetFont()
+        tipFonts[fo] = { path, size, flags }
+        fo:SetFont(FONT_CYR, size, flags)
+    end
+end
+GameTooltip:HookScript("OnHide", function()
+    if not tipFonts then return end
+    for fo, v in pairs(tipFonts) do fo:SetFont(v[1], v[2], v[3]) end
+    tipFonts = nil
+end)
+local function TipOwner(owner, anchor)
+    GameTooltip:SetOwner(owner, anchor)
+    TipFonts()
 end
 
 ------------------------------------------------------------------------
@@ -199,6 +472,7 @@ end
 -- Mise à jour
 ------------------------------------------------------------------------
 local Refresh -- défini plus bas (affichage)
+local ApplyLang -- défini plus bas (langue)
 local mm, UpdateMinimapIcon -- définis plus bas (bouton minimap)
 
 local function Update()
@@ -246,7 +520,8 @@ win:SetScript("OnDragStop", function(self)
 end)
 win:Hide()
 
-local title = win:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+local title = win:CreateFontString(nil, "OVERLAY")
+title:SetFontObject(fontTitle)
 title:SetPoint("TOP", 0, -10)
 
 local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
@@ -305,7 +580,7 @@ grip:SetScript("OnMouseUp", function(self, button)
     end
 end)
 grip:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    TipOwner(self, "ANCHOR_RIGHT")
     GameTooltip:AddLine(C(L("TIP_RESIZE")))
     GameTooltip:Show()
 end)
@@ -335,17 +610,107 @@ lockBtn:SetScript("OnClick", function(self)
     self:GetScript("OnEnter")(self)
 end)
 lockBtn:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+    TipOwner(self, "ANCHOR_LEFT")
     GameTooltip:AddLine(C(db.locked and L("LOCK_BTN_LOCKED") or L("LOCK_BTN_UNLOCKED")))
     GameTooltip:Show()
 end)
 lockBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
+-- bouton de langue (à droite du cadenas) et liste des langues
+local langBtn = CreateFrame("Button", nil, win)
+langBtn:SetWidth(24); langBtn:SetHeight(16)
+langBtn:SetPoint("LEFT", lockBtn, "RIGHT", 2, 0)
+local langBtnText = langBtn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+langBtnText:SetPoint("CENTER")
+langBtn:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+
+local picker = CreateFrame("Frame", "JetonsBazarLangPicker", UIParent)
+picker:SetFrameStrata("DIALOG")
+picker:SetClampedToScreen(true)
+picker:EnableMouse(true)
+picker:SetBackdrop({
+    bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+    tile = true, tileSize = 16, edgeSize = 16,
+    insets = { left = 4, right = 4, top = 4, bottom = 4 },
+})
+picker:SetBackdropColor(0, 0, 0, 0.95)
+picker:Hide()
+tinsert(UISpecialFrames, "JetonsBazarLangPicker") -- Échap ferme la liste
+
+local pickerTitle = picker:CreateFontString(nil, "OVERLAY")
+pickerTitle:SetFontObject(fontTitle)
+pickerTitle:SetPoint("TOP", 0, -8)
+
+local PICK_H = 16
+local pickerRows = {}
+local PICK_CODES = { "auto" }
+for _, code in ipairs(LANGS) do PICK_CODES[#PICK_CODES + 1] = code end
+for i, code in ipairs(PICK_CODES) do
+    local b = CreateFrame("Button", nil, picker)
+    b:SetHeight(PICK_H)
+    b:SetPoint("TOPLEFT", 8, -24 - (i - 1) * PICK_H)
+    b:SetPoint("TOPRIGHT", -8, -24 - (i - 1) * PICK_H)
+    b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    local check = b:CreateTexture(nil, "ARTWORK")
+    check:SetWidth(14); check:SetHeight(14)
+    check:SetPoint("LEFT", 0, 0)
+    check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+    local text = b:CreateFontString(nil, "OVERLAY")
+    text:SetFontObject(code == "ru" and fontCyr or fontLine)
+    text:SetPoint("LEFT", 18, 0)
+    text:SetJustifyH("LEFT")
+    b.check, b.text, b.code = check, text, code
+    b:SetScript("OnClick", function(self)
+        picker:Hide()
+        SlashCmdList.JETONSBAZAR("lang " .. self.code)
+    end)
+    pickerRows[i] = b
+end
+picker:SetWidth(200)
+picker:SetHeight(32 + #PICK_CODES * PICK_H)
+
+local function UpdateLangWidgets()
+    langBtnText:SetText(strupper(CurrentLang()))
+    pickerTitle:SetText(L("LANG_TITLE"))
+    local chosen = db and db.lang or "auto"
+    for _, b in ipairs(pickerRows) do
+        if b.code == "auto" then
+            b.text:SetText(L("LANG_AUTO") .. " - " .. strupper(AutoLang()))
+        else
+            b.text:SetText(strupper(b.code) .. "  " .. LANG_NAMES[b.code])
+        end
+        if b.code == chosen then b.check:Show() else b.check:Hide() end
+    end
+end
+
+-- Ouvre ou ferme la liste des langues sous le bouton donné.
+local function ToggleLangPicker(anchor, point, relPoint)
+    if picker:IsShown() and picker.anchor == anchor then picker:Hide() return end
+    UpdateLangWidgets()
+    picker.anchor = anchor
+    picker:ClearAllPoints()
+    picker:SetPoint(point or "TOPLEFT", anchor, relPoint or "BOTTOMLEFT", 0, -2)
+    picker:Show()
+end
+
+langBtn:SetScript("OnClick", function(self)
+    GameTooltip:Hide()
+    ToggleLangPicker(self)
+end)
+langBtn:SetScript("OnEnter", function(self)
+    TipOwner(self, "ANCHOR_LEFT")
+    GameTooltip:AddLine(C(string.format(L("LANG_BTN"), LANG_NAMES[CurrentLang()])))
+    GameTooltip:Show()
+end)
+langBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
 local lines = {}
 local function Line(i)
     if not lines[i] then
-        local l = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        local r = content:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        local l = content:CreateFontString(nil, "OVERLAY")
+        local r = content:CreateFontString(nil, "OVERLAY")
+        l:SetFontObject(fontLine); r:SetFontObject(fontLine)
         l:SetPoint("TOPLEFT", 6, -(i - 1) * LINE_H)
         r:SetPoint("TOPRIGHT", -6, -(i - 1) * LINE_H)
         l:SetJustifyH("LEFT"); r:SetJustifyH("RIGHT")
@@ -466,8 +831,8 @@ mm:SetScript("OnClick", function(self, button)
     if IsControlKeyDown() then
         ToggleLock()
     elseif IsShiftKeyDown() then
-        SlashCmdList.JETONSBAZAR("lang " .. (L("PREFIX") == "Jetons" and "en" or "fr"))
-        if GameTooltip:IsOwned(self) then self:GetScript("OnEnter")(self) end
+        GameTooltip:Hide()
+        ToggleLangPicker(self, "TOPRIGHT", "BOTTOMLEFT")
     elseif button == "RightButton" then
         SlashCmdList.JETONSBAZAR("info")
     else
@@ -475,7 +840,7 @@ mm:SetScript("OnClick", function(self, button)
     end
 end)
 mm:SetScript("OnEnter", function(self)
-    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+    TipOwner(self, "ANCHOR_LEFT")
     GameTooltip:AddLine(C(L("TITLE"), "ffd100"))
     if charData then
         local st = Stats(charData)
@@ -522,6 +887,8 @@ f:SetScript("OnEvent", function(self, event)
         end
         if db.size then win:SetWidth(db.size[1]); win:SetHeight(db.size[2]) end
         ApplyLock()
+        ApplyFonts()
+        UpdateLangWidgets()
         if db.shown then win:Show() end
         ApplyMinimapSetting()
         for _, e in ipairs({ "BAG_UPDATE", "CURRENCY_DISPLAY_UPDATE", "PLAYER_ENTERING_WORLD",
@@ -546,6 +913,12 @@ end)
 ------------------------------------------------------------------------
 -- Commandes
 ------------------------------------------------------------------------
+function ApplyLang()
+    ApplyFonts()
+    UpdateLangWidgets()
+    Refresh()
+end
+
 SLASH_JETONSBAZAR1, SLASH_JETONSBAZAR2, SLASH_JETONSBAZAR3 = "/jetons", "/jb", "/bazaar"
 SlashCmdList.JETONSBAZAR = function(msg)
     local cmd, arg = (msg or ""):match("^(%S*)%s*(.-)$")
@@ -569,11 +942,15 @@ SlashCmdList.JETONSBAZAR = function(msg)
         ApplyMinimapSetting()
         Print(db.minimapHidden and L("MM_HIDDEN") or L("MM_SHOWN"))
     elseif cmd == "lang" or cmd == "langue" or cmd == "language" then
-        local lang = strlower(arg or "")
-        if lang == "fr" or lang == "en" then
-            db.lang = lang
-            Print(L("LANG_SET"))
-            Refresh()
+        local lang = LOCALE_TO_LANG[arg or ""] or strlower(arg or "")
+        if lang == "auto" or LOCALES[lang] then
+            db.lang = (lang ~= "auto") and lang or nil
+            ApplyLang()
+            if lang == "auto" then
+                Print(string.format(L("LANG_AUTO_SET"), LANG_NAMES[CurrentLang()]))
+            else
+                Print(L("LANG_SET"))
+            end
         else
             Print(L("LANG_USAGE"))
         end

@@ -1,4 +1,4 @@
-Jetons du Bazar / Bazaar Token - v1.4
+Jetons du Bazar / Bazaar Token - v1.5
 Addon pour Ascension - Conquest of Azeroth (client 3.3.5a)
 
 === FRANCAIS ===
@@ -6,13 +6,14 @@ Addon pour Ascension - Conquest of Azeroth (client 3.3.5a)
 Installation : le dossier doit s'appeler exactement "JetonsBazar" et se trouver ici :
   ...\Interface\AddOns\JetonsBazar\JetonsBazar.toc
   ...\Interface\AddOns\JetonsBazar\JetonsBazar.lua
+  ...\Interface\AddOns\JetonsBazar\Fonts\
 (par exemple D:\ascension\CoA\Jeu\Interface\AddOns\JetonsBazar\)
 Pas de sous-dossier en trop, pas de nom du type "jetons-du-bazar-coa-main".
 Relancez le jeu, cochez "Jetons du Bazar" dans la liste des addons, puis tapez /jetons.
 
 Bouton minimap : clic gauche = fenetre, clic droit = resume, Ctrl + clic = verrouiller,
-Maj + clic = francais / anglais, glisser = deplacer.
-Commandes : /jetons (ou /jb, /bazaar), /jetons info, /jetons lang fr|en, /jetons verrou,
+Maj + clic = choisir la langue, glisser = deplacer.
+Commandes : /jetons (ou /jb, /bazaar), /jetons info, /jetons lang fr|en|de|es|ru|it|pt|auto, /jetons verrou,
 /jetons taille, /jetons reset, /jetons minimap, /jetons suppr <nom>, /jetons id <numero>,
 /jetons debug.
 
@@ -24,10 +25,11 @@ Install: the folder must be named exactly "JetonsBazar" and sit here:
 No extra nested folder, and not a name like "jetons-du-bazar-coa-main".
 Restart the game, enable "Bazaar Token" in the AddOns list, then type /jetons.
 Type /jetons lang en (or shift-click the minimap button) to switch to English.
+Languages: fr, en, de, es, ru, it, pt (auto = follows CoA Translate or the game client).
 
 Minimap button: left-click = window, right-click = summary, ctrl-click = lock,
-shift-click = French / English, drag = move.
-Commands: /jetons (or /jb, /bazaar), /jetons info, /jetons lang fr|en, /jetons lock,
+shift-click = choose the language, drag = move.
+Commands: /jetons (or /jb, /bazaar), /jetons info, /jetons lang fr|en|de|es|ru|it|pt|auto, /jetons lock,
 /jetons size, /jetons reset, /jetons minimap, /jetons remove <name>, /jetons id <number>,
 /jetons debug.
 
