@@ -16,6 +16,6 @@
 ## Notes-itIT: Conta i Gettoni del Bazar di ogni personaggio, con i guadagni all'ora e al giorno.
 ## Notes-ptBR: Conta as Fichas do Bazar de cada personagem, com os ganhos por hora e por dia.
 ## Author: Fred
-## Version: 1.5
+## Version: 1.5.1
 ## SavedVariables: JetonsBazarDB
 JetonsBazar.lua
