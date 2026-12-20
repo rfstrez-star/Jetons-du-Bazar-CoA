@@ -343,28 +343,28 @@ end
 -- En russe, les textes de l'addon (fenêtre, bulles d'aide) passent sur la
 -- police DejaVu fournie dans le dossier Fonts.
 ------------------------------------------------------------------------
-local fontObjects = {}
-local function MakeFont(name, base)
-    local fo = CreateFont(name)
-    fo:CopyFontObject(base)
-    fontObjects[#fontObjects + 1] = { fo, base }
-    return fo
+-- Chaque texte est créé avec un modèle du jeu (GameFontNormal…), donc il a
+-- toujours une police valable ; en russe on lui met la police cyrillique.
+local fontStrings = {}   -- { texte, nom du modèle }
+local function SetCyr(fs, template)
+    local _, size, flags = _G[template]:GetFont()
+    if not (size and fs:SetFont(FONT_CYR, size, flags)) then
+        fs:SetFontObject(_G[template])   -- police introuvable : on garde celle du jeu
+    end
 end
-local fontTitle = MakeFont("JetonsBazarFontTitle", GameFontNormal)
-local fontLine = MakeFont("JetonsBazarFontLine", GameFontHighlightSmall)
--- toujours en cyrillique : pour écrire « Русский » dans la liste des langues
-local fontCyr = CreateFont("JetonsBazarFontCyr")
-fontCyr:CopyFontObject(GameFontHighlightSmall)
-do local _, size, flags = GameFontHighlightSmall:GetFont(); fontCyr:SetFont(FONT_CYR, size, flags) end
+local function Track(fs, template)
+    fontStrings[#fontStrings + 1] = { fs, template }
+    if db and CurrentLang() == "ru" then SetCyr(fs, template) end
+    return fs
+end
+local function NewText(parent, template)
+    return Track(parent:CreateFontString(nil, "OVERLAY", template), template)
+end
 
 local function ApplyFonts()
     local cyr = CurrentLang() == "ru"
-    for _, e in ipairs(fontObjects) do
-        e[1]:CopyFontObject(e[2])
-        if cyr then
-            local _, size, flags = e[2]:GetFont()
-            e[1]:SetFont(FONT_CYR, size, flags)
-        end
+    for _, e in ipairs(fontStrings) do
+        if cyr then SetCyr(e[1], e[2]) else e[1]:SetFontObject(_G[e[2]]) end
     end
 end
 
@@ -377,7 +377,7 @@ local function TipFonts()
     for _, fo in ipairs({ GameTooltipHeaderText, GameTooltipText, GameTooltipTextSmall }) do
         local path, size, flags = fo:GetFont()
         tipFonts[fo] = { path, size, flags }
-        fo:SetFont(FONT_CYR, size, flags)
+        if not fo:SetFont(FONT_CYR, size, flags) then fo:SetFont(path, size, flags) end
     end
 end
 GameTooltip:HookScript("OnHide", function()
@@ -520,8 +520,7 @@ win:SetScript("OnDragStop", function(self)
 end)
 win:Hide()
 
-local title = win:CreateFontString(nil, "OVERLAY")
-title:SetFontObject(fontTitle)
+local title = NewText(win, "GameFontNormal")
 title:SetPoint("TOP", 0, -10)
 
 local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
@@ -638,8 +637,7 @@ picker:SetBackdropColor(0, 0, 0, 0.95)
 picker:Hide()
 tinsert(UISpecialFrames, "JetonsBazarLangPicker") -- Échap ferme la liste
 
-local pickerTitle = picker:CreateFontString(nil, "OVERLAY")
-pickerTitle:SetFontObject(fontTitle)
+local pickerTitle = NewText(picker, "GameFontNormal")
 pickerTitle:SetPoint("TOP", 0, -8)
 
 local PICK_H = 16
@@ -656,8 +654,13 @@ for i, code in ipairs(PICK_CODES) do
     check:SetWidth(14); check:SetHeight(14)
     check:SetPoint("LEFT", 0, 0)
     check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
-    local text = b:CreateFontString(nil, "OVERLAY")
-    text:SetFontObject(code == "ru" and fontCyr or fontLine)
+    local text
+    if code == "ru" then -- toujours en cyrillique pour écrire « Русский »
+        text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        SetCyr(text, "GameFontHighlightSmall")
+    else
+        text = NewText(b, "GameFontHighlightSmall")
+    end
     text:SetPoint("LEFT", 18, 0)
     text:SetJustifyH("LEFT")
     b.check, b.text, b.code = check, text, code
@@ -708,9 +711,8 @@ langBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
 local lines = {}
 local function Line(i)
     if not lines[i] then
-        local l = content:CreateFontString(nil, "OVERLAY")
-        local r = content:CreateFontString(nil, "OVERLAY")
-        l:SetFontObject(fontLine); r:SetFontObject(fontLine)
+        local l = NewText(content, "GameFontHighlightSmall")
+        local r = NewText(content, "GameFontHighlightSmall")
         l:SetPoint("TOPLEFT", 6, -(i - 1) * LINE_H)
         r:SetPoint("TOPRIGHT", -6, -(i - 1) * LINE_H)
         l:SetJustifyH("LEFT"); r:SetJustifyH("RIGHT")
